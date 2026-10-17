@@ -8,7 +8,7 @@ CC Switch-style token consumption statistics for the **DeepSeek Harness Web GUI*
 > ```
 > Restart the harness, refresh the web page, then click the **Token** icon in the sidebar panel list; the account balance also shows up as a chip at the bottom of the sidebar.
 
-Targets harness **0.2.0-rc.2** (and 0.1.6+ — slot names, projection APIs, and service contracts are unchanged between those releases; **v0.3.0** switches to the loader-applied plugin `Config` export, the sanctioned config channel since the settings service became `SettingsForms`). Earlier versions of this plugin disabled the official `ui-sidebar` plugin and forked its `sidebar.workspaces.header` slot; that slot is gone in 0.1.6, so **v0.2.1 and later no longer override any official plugin** — it registers into the stock slots instead. On an older harness, pin v0.2.0.
+Targets harness **0.2.0-rc.2** (and 0.1.6+ — slot names, projection APIs, and service contracts are unchanged between those releases; **v0.3.0** switches to the loader-applied plugin `Config` export, the sanctioned config channel since the settings service became `SettingsForms`). Earlier versions of this plugin disabled the official `ui-sidebar` plugin and forked its `sidebar.workspaces.header` slot; that slot is gone in 0.1.6, so **v0.2.1 and later no longer override any official plugin** — it registers into the stock slots instead. On an older harness, pin v0.2.0. **v0.4.2** re-verified on the 0.2.0-rc.2 dependency tree: `node test/smoke.cjs` and 48 component tests (vitest, 5 specs) pass, and `node scripts/build-client.mjs` rebuilds `lib/` byte-identically.
 
 ## Features
 
