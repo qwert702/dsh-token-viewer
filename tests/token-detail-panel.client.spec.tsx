@@ -17,7 +17,7 @@ import { TokenDetailPanel } from '../src/client/TokenDetailPanel.tsx'
 import { tokenDetailStore } from '../src/client/token-detail-store.ts'
 import {
   DEFAULT_TOKEN_PRICES, collectRequestRecords, estimateCost, estimateRequestCost, formatCost, formatCostExact, formatTokensShort,
-  isPeakHour, modelStats, periodDelta, pricesForModel, projectStats, requestLogRows, resolveUsageRange, usageSummary, usageTrend,
+  budgetProgress, isPeakHour, modelStats, periodDelta, pricesForModel, projectStats, requestLogRows, resolveUsageRange, usageSummary, usageTrend,
   type UsageLogEntry,
 } from '../src/client/derive.ts'
 import { zh } from '../src/client/locales.ts'
@@ -113,6 +113,15 @@ describe('TokenDetailPanel', () => {
     expect(screen.getAllByText('会话A').length).toBeGreaterThan(0) // two billed requests on session a
   })
 
+  it('resolves a custom date window and shows its date inputs', () => {
+    const custom = { startDate: MIDNIGHT - 2 * DAY, endDate: MIDNIGHT + 3 * HOUR }
+    expect(resolveUsageRange('custom', NOW, custom)).toEqual(custom)
+    render(<TokenDetailPanel {...panelProps({ byId: liveById() })} />)
+    fireEvent.click(screen.getByRole('button', { name: '自定义' }))
+    expect(screen.getByLabelText('开始日期')).toBeTruthy()
+    expect(screen.getByLabelText('结束日期')).toBeTruthy()
+  })
+
   it('filters the request log by session text and model', () => {
     render(<TokenDetailPanel {...panelProps({ byId: liveById() })} />)
     const search = screen.getByRole('textbox', { name: '搜索' })
@@ -195,6 +204,13 @@ describe('CC Switch statistics helpers', () => {
     expect(estimateRequestCost(usage, 'deepseek-v4-flash', offPeak)).toBeCloseTo(1.5 + 4.5)
     expect(estimateRequestCost(usage, 'deepseek-v4-flash', peak)).toBeCloseTo(3 + 9)
     expect(estimateRequestCost(usage, 'deepseek-v4-pro', offPeak)).toBeCloseTo(4.5 + 13.5)
+  })
+
+  it('budgetProgress compares spend to a configured limit and disables at zero', () => {
+    expect(budgetProgress(0.5, 2)).toMatchObject({ ratio: 0.25, over: false, remaining: 1.5 })
+    expect(budgetProgress(3, 2)).toMatchObject({ ratio: 1.5, over: true, remaining: 0 })
+    expect(budgetProgress(1, 0)).toBeNull()
+    expect(budgetProgress(1, Number.NaN)).toBeNull()
   })
 
   it('periodDelta compares two period totals without dividing by zero', () => {

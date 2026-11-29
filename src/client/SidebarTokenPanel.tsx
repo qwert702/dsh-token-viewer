@@ -28,9 +28,11 @@ import { useBalance } from './balance.ts'
 import { requireKit } from './kit.ts'
 import { BalanceRow } from './BalanceRow.tsx'
 import {
-  collectRecordsBetween, derivePerSession, deriveSidebarTotals, formatCostExact, formatTokens,
-  periodDelta, startOfLocalDay, usageSummary, usageTrend, type TrendBucket,
+  budgetProgress, collectRecordsBetween, derivePerSession, deriveSidebarTotals, formatCostExact,
+  formatTokens, periodDelta, startOfLocalDay, startOfLocalMonth, usageSummary, usageTrend,
+  type TrendBucket,
 } from './derive.ts'
+import { useBudget } from './budget.ts'
 import { useNow, useUsageRecords } from './usage.ts'
 import { tokenDetailStore } from './token-detail-store.ts'
 import css from './SidebarTokenPanel.module.css'
@@ -133,6 +135,32 @@ function TrendBars({ buckets, t }: { buckets: TrendBucket[]; t: SidebarTokenPane
   )
 }
 
+/** One budget card: spent against the configured limit, red past the limit. */
+function BudgetCard({ label, spent, limit, t }: {
+  label: string
+  spent: number
+  limit: number
+  t: SidebarTokenPanelProps['t']
+}) {
+  const progress = budgetProgress(spent, limit)
+  if (progress === null) return null
+  const percent = Math.min(100, Math.round(progress.ratio * 100))
+  return (
+    <div className={progress.over ? css.budgetCardOver : css.budgetCard}>
+      <div className={css.budgetHead}>
+        <span>{label}</span>
+        <span className={css.budgetFigures}>{formatCostExact(spent, 4)} / {formatCostExact(limit, 2)}</span>
+      </div>
+      <div className={css.budgetTrack}>
+        <div className={progress.over ? css.budgetFillOver : css.budgetFill} style={{ width: `${percent}%` }} />
+      </div>
+      <div className={progress.over ? css.budgetHintOver : css.budgetHint}>
+        {progress.over ? t('overBudget') : `${t('remaining')} ${formatCostExact(progress.remaining, 4)}`}
+      </div>
+    </div>
+  )
+}
+
 /** One composition row: bucket name, value, and its share of the four buckets. */
 function BucketBar({ label, value, share, color }: { label: string; value: number; share: number; color: string }) {
   return (
@@ -158,9 +186,11 @@ function SidebarTokenBody({ useSessions, t, openSession }: SidebarTokenPanelProp
   const totals = useMemo(() => deriveSidebarTotals(byId), [byId])
   const rows = useMemo(() => derivePerSession(byId), [byId])
   const balance = useBalance()
+  const budget = useBudget()
   const now = useNow()
   const weekRecords = useUsageRecords(byId, '7d', now)
   const todayStart = startOfLocalDay(now)
+  const monthStart = startOfLocalMonth(now)
   const weekStart = startOfLocalDay(now - 6 * DAY_MS)
   const today = useMemo(() => usageSummary(weekRecords.filter((record) => record.t >= todayStart)), [weekRecords, todayStart])
   const week = useMemo(() => usageSummary(weekRecords), [weekRecords])
@@ -176,6 +206,11 @@ function SidebarTokenBody({ useSessions, t, openSession }: SidebarTokenPanelProp
     () => usageSummary(collectRecordsBetween(byId, weekStart - 7 * DAY_MS, weekStart - 1)),
     [byId, weekStart],
   )
+  const monthRecords = useMemo(
+    () => collectRecordsBetween(byId, monthStart, now),
+    [byId, monthStart, now],
+  )
+  const month = useMemo(() => usageSummary(monthRecords), [monthRecords])
 
   const input = totals.uncached + totals.cacheRead + totals.cacheWrite
   const realTotal = input + totals.output
@@ -230,6 +265,13 @@ function SidebarTokenBody({ useSessions, t, openSession }: SidebarTokenPanelProp
                   progress={cacheHit ?? 0}
                 />
               </section>
+
+              {budget !== null && (budget.daily > 0 || budget.monthly > 0) && (
+                <section className={css.budgetGrid} aria-label={t('budget')}>
+                  <BudgetCard label={t('todayBudget')} spent={today.cost} limit={budget.daily} t={t} />
+                  <BudgetCard label={t('monthBudget')} spent={month.cost} limit={budget.monthly} t={t} />
+                </section>
+              )}
 
               <section className={css.splitGrid}>
                 <div className={css.card}>

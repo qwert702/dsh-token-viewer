@@ -11,11 +11,11 @@ CC Switch-style token consumption statistics for the **DeepSeek Harness Web GUI*
 > To receive updates through **Plugins → Discover → Manage index sources**, add this index URL:
 > `https://raw.githubusercontent.com/qwert702/dsh-token-viewer/main/plugin-index.json`
 
-Targets harness **0.2.0-rc.2** (and 0.1.6+ — slot names, projection APIs, and service contracts are unchanged between those releases; **v0.3.0** switches to the loader-applied plugin `Config` export, the sanctioned config channel since the settings service became `SettingsForms`). Earlier versions of this plugin disabled the official `ui-sidebar` plugin and forked its `sidebar.workspaces.header` slot; that slot is gone in 0.1.6, so **v0.2.1 and later no longer override any official plugin** — it registers into the stock slots instead. On an older harness, pin v0.2.0. **v0.4.2** re-verified on the 0.2.0-rc.2 dependency tree: `node test/smoke.cjs` and 54 component tests (vitest, 6 specs) pass, and `node scripts/build-client.mjs` rebuilds `lib/` byte-identically. **v0.5.0** turns the main panel into a full-height dashboard and fixes the `all` trend bucketing, the background recompute while the drawer is closed, the per-session legacy fallback, and the stale range clock. **v0.5.1** splits the six slot entries into five independent surface sub-plugins (`src/client/plugins/`) composed by the root plugin and exported for standalone mounting. **v0.6.0** adds CSV export of the selected range from the statistics drawer. **v0.6.1** adds request-log search/model filtering and period-over-period changes on the dashboard's today and 7-day cards. **v0.6.2** skips out-of-window usageLog scans when folding records, so the dashboard's periodic recompute stays cheap. **v0.6.3** keeps the drawer's range and tab selection across close/reopen.
+Targets harness **0.2.0-rc.2** (and 0.1.6+ — slot names, projection APIs, and service contracts are unchanged between those releases; **v0.3.0** switches to the loader-applied plugin `Config` export, the sanctioned config channel since the settings service became `SettingsForms`). Earlier versions of this plugin disabled the official `ui-sidebar` plugin and forked its `sidebar.workspaces.header` slot; that slot is gone in 0.1.6, so **v0.2.1 and later no longer override any official plugin** — it registers into the stock slots instead. On an older harness, pin v0.2.0. **v0.4.2** re-verified on the 0.2.0-rc.2 dependency tree: `node test/smoke.cjs` and 57 component tests (vitest, 6 specs) pass, and `node scripts/build-client.mjs` rebuilds `lib/` byte-identically. **v0.5.0** turns the main panel into a full-height dashboard and fixes the `all` trend bucketing, the background recompute while the drawer is closed, the per-session legacy fallback, and the stale range clock. **v0.5.1** splits the six slot entries into five independent surface sub-plugins (`src/client/plugins/`) composed by the root plugin and exported for standalone mounting. **v0.6.0** adds CSV export of the selected range from the statistics drawer. **v0.6.1** adds request-log search/model filtering and period-over-period changes on the dashboard's today and 7-day cards. **v0.6.2** skips out-of-window usageLog scans when folding records, so the dashboard's periodic recompute stays cheap. **v0.6.3** keeps the drawer's range and tab selection across close/reopen. **v0.7.0** adds a custom start/end range and today/monthly budget cards.
 
 ## Features
 
-- **Main dashboard** — a **Token** row in the sidebar's global panel list; clicking it opens a full-height dashboard in the main area: a fixed head (title, cumulative usage, account balance with refresh, statistics-drawer entry) over an independently scrolling body with four metric cards (cumulative real consumption, today, requests over seven days, cache hit rate; today and 7d carry a period-over-period change), a seven-day trend bar chart, the four-bucket composition, and a per-conversation table (clicking a row opens that session); an empty state centres itself when nothing has billed yet.
+- **Main dashboard** — a **Token** row in the sidebar's global panel list; clicking it opens a full-height dashboard in the main area: a fixed head (title, cumulative usage, account balance with refresh, statistics-drawer entry) over an independently scrolling body with four metric cards (cumulative real consumption, today, requests over seven days, cache hit rate; today and 7d carry a period-over-period change), a seven-day trend bar chart, the four-bucket composition, a per-conversation table (clicking a row opens that session), and today/monthly budget progress when limits are configured; an empty state centres itself when nothing has billed yet.
 - **Balance chip** — the sidebar footer carries the live account balance (full amount when the sidebar is wide, a bare currency mark on the collapsed rail); clicking it opens the statistics drawer.
 - **Whale-maid pet** — a bottom-right pet showing the active pricing tier: asleep with a moon badge and rising Z's through the off-peak windows, awake with a lightning badge through the Beijing peak windows. The tooltip shows the tier, the countdown to the next window boundary, and the currently applicable flash prices; clicking the pet opens the statistics drawer, and the pet tucks itself away while the drawer is open.
 - **TokenDock** — a slim live strip above the composer showing the current session's billed input (uncached + cache read + cache write), output, cache hit rate, and approximate context occupancy.
@@ -27,7 +27,7 @@ Targets harness **0.2.0-rc.2** (and 0.1.6+ — slot names, projection APIs, and 
   - **Request-log filters** — session/model keyword search plus a model dropdown, with a matched/total count; CSV export writes the current filtered rows.
   - **CSV export** — the drawer header's **Export CSV** writes the current range's request log (time, session, model, four buckets, cost) as a BOM-prefixed UTF-8 CSV that Excel opens directly.
   - **Kept selection** — closing and reopening the drawer keeps the last range and tab.
-  - **Range presets** — today / 7d / 14d / 30d / all, resolved exactly like CC Switch (local midnight of N−1 days back).
+  - **Range presets** — today / 7d / 14d / 30d / all / custom; the first five resolve exactly like CC Switch (local midnight of N−1 days back), and custom takes two date inputs split on local day boundaries.
 - **Per-model peak/off-peak list pricing** — every request bills under its own model's provider list price (V4-Flash / V4-Pro, CNY per 1M tokens, cache writes at the cache-miss rate), split by the provider's Beijing peak windows (09:00–12:00 and 14:00–18:00, double the off-peak rate); versioned model ids match by prefix, unknown models fall back to the V4-Flash off-peak table. Prices come from `GET /api/billing/pricing` (fetched by the statistics drawer; the browser mirrors the built-in table as a fallback), and `PRICING_FALLBACK` in the host half holds the current list prices (see below).
 - **Balance route** — `GET /api/billing/balance` proxies DeepSeek's `/user/balance` through the harness credentials service; the API key never leaves the server. The credential reference (`apiKeyRef`, default `DEEPSEEK_API_KEY`) and provider base URL (`baseURL`) ride the plugin entry's config in the profile (defaults apply when unset).
 
@@ -61,6 +61,20 @@ Six registrations, all in stock slots (see `src/client/index.ts`):
 - `test/smoke.cjs` — `node test/smoke.cjs`: harness-free smoke test. It stubs `window.__ModuleLoader__` in a `vm` sandbox, runs `apply()` against a recording slot registry, renders every component against a stub kit, and imports the host half for real.
 
 The TypeScript monorepo source (extracted from `deepseek-ai/deepseek-harness`) lives on the `archive/monorepo-src` branch.
+
+## Budgets
+
+Set daily/monthly limits (CNY; 0 disables a card) on the plugin entry's config:
+
+```yaml
+- id: ui-token-viewer
+  config:
+    budget:
+      daily: 5
+      monthly: 100
+```
+
+The host serves them at `GET /api/billing/budget`; the dashboard shows today/monthly progress and switches the card to the error colour past the limit.
 
 ## Model pricing
 

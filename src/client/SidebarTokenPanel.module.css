@@ -144,6 +144,76 @@
   background: var(--dsw-alias-state-business-primary);
 }
 
+/* --- spend budgets --- */
+
+.budgetGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.budgetCard,
+.budgetCardOver {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.budgetCardOver {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+.budgetHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.budgetFigures {
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.budgetTrack {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-3);
+}
+
+.budgetFill,
+.budgetFillOver {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.budgetFillOver {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.budgetHint,
+.budgetHintOver {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.budgetHintOver {
+  color: var(--dsw-alias-state-error-primary);
+}
+
 /* --- trend + composition --- */
 
 .splitGrid {
@@ -397,7 +467,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .splitGrid {
+  .splitGrid,
+  .budgetGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -92,6 +92,7 @@
 .toolbar {
   flex: none;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   display: flex;
 }
@@ -108,6 +109,26 @@
   align-items: center;
   padding: 2px;
   display: inline-flex;
+}
+
+.customRange {
+  align-items: center;
+  gap: 6px;
+  display: inline-flex;
+}
+
+.dateInput {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.dateDash {
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .segment,

@@ -300,6 +300,7 @@ async function checkHostHalf() {
 
   const routes = records.filter((entry) => entry.projection === undefined).map((entry) => entry.path)
   check(routes.includes('/api/billing/balance'), 'serves the balance route', routes.join(', '))
+  check(routes.includes('/api/billing/budget'), 'serves the budget route', routes.join(', '))
   check(routes.includes('/api/billing/pricing'), 'serves the pricing route', routes.join(', '))
 }
 

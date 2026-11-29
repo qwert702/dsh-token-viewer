@@ -422,8 +422,8 @@ export interface RequestRecord {
 /** Milliseconds in one day. */
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** CC Switch range presets: the day, fixed lookback windows, everything. */
-export type UsageRange = 'today' | '7d' | '14d' | '30d' | 'all'
+/** CC Switch range presets plus the drawer's custom start/end window. */
+export type UsageRange = 'today' | '7d' | '14d' | '30d' | 'all' | 'custom'
 
 /** Resolved range bounds in epoch ms. */
 export interface ResolvedUsageRange {
@@ -442,15 +442,33 @@ export function startOfLocalDay(ms: number): number {
 }
 
 /**
+ * Local first-of-month midnight for a month-to-date budget.
+ * @param ms - any epoch-ms instant.
+ * @returns the containing month's local day-1 00:00 in epoch ms.
+ */
+export function startOfLocalMonth(ms: number): number {
+  const d = new Date(ms)
+  return new Date(d.getFullYear(), d.getMonth(), 1).getTime()
+}
+
+/**
  * Resolve a preset to concrete bounds, exactly as CC Switch does: `today`
  * spans local midnight to now, the N-day presets start at the local midnight
  * of (N − 1) days back (so `7d` is seven calendar days including today), and
  * `all` has no lower bound.
  * @param range - selected preset.
  * @param nowMs - clock the range resolves against.
+ * @param custom - explicit bounds for the `custom` preset.
  * @returns inclusive start (0 for all) and exclusive end in epoch ms.
  */
-export function resolveUsageRange(range: UsageRange, nowMs: number = Date.now()): ResolvedUsageRange {
+export function resolveUsageRange(
+  range: UsageRange,
+  nowMs: number = Date.now(),
+  custom?: ResolvedUsageRange,
+): ResolvedUsageRange {
+  if (range === 'custom') {
+    return custom === undefined ? { startDate: startOfLocalDay(nowMs), endDate: nowMs } : { ...custom }
+  }
   if (range === 'today') return { startDate: startOfLocalDay(nowMs), endDate: nowMs }
   if (range !== 'all') {
     const days = range === '7d' ? 7 : range === '14d' ? 14 : 30
@@ -544,8 +562,9 @@ export function collectRequestRecords(
   byId: Readonly<Record<SessionId, SessionSummary | undefined>>,
   range: UsageRange,
   nowMs: number = Date.now(),
+  custom?: ResolvedUsageRange,
 ): RequestRecord[] {
-  const { startDate, endDate } = resolveUsageRange(range, nowMs)
+  const { startDate, endDate } = resolveUsageRange(range, nowMs, custom)
   return collectRecordsBetween(byId, startDate, endDate)
 }
 
@@ -609,6 +628,32 @@ export function usageSummary(records: readonly RequestRecord[]): UsageSummary {
 export function periodDelta(current: number, previous: number): number | null {
   if (!Number.isFinite(current) || !Number.isFinite(previous) || previous <= 0) return null
   return (current - previous) / previous
+}
+
+/** One budget's progress against a limit. */
+export interface BudgetProgress {
+  /** spent / limit, uncapped so an overrun renders past the bar. */
+  ratio: number
+  /** Whether the spent figure exceeds the limit. */
+  over: boolean
+  /** max(0, limit − spent), in CNY. */
+  remaining: number
+}
+
+/**
+ * Compare a spent amount against a configured budget. A zero or non-finite
+ * limit means "no budget", so callers hide the card instead of dividing by 0.
+ * @param spent - cost accumulated in the budget period, CNY.
+ * @param limit - configured limit, CNY (0 disables).
+ * @returns the progress, or null when no budget is configured.
+ */
+export function budgetProgress(spent: number, limit: number): BudgetProgress | null {
+  if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(spent)) return null
+  return {
+    ratio: Math.max(0, spent / limit),
+    over: spent > limit,
+    remaining: Math.max(0, limit - spent),
+  }
 }
 
 /** One trend bucket: hourly for the day preset, daily otherwise. */
@@ -687,8 +732,13 @@ function bucketIndexAt(starts: readonly number[], t: number): number {
  * @param nowMs - clock the range resolves against.
  * @returns the range's buckets in ascending time order.
  */
-export function usageTrend(records: readonly RequestRecord[], range: UsageRange, nowMs: number = Date.now()): TrendBucket[] {
-  const { startDate, endDate } = resolveUsageRange(range, nowMs)
+export function usageTrend(
+  records: readonly RequestRecord[],
+  range: UsageRange,
+  nowMs: number = Date.now(),
+  custom?: ResolvedUsageRange,
+): TrendBucket[] {
+  const { startDate, endDate } = resolveUsageRange(range, nowMs, custom)
   // `all` has no meaningful lower bound: anchor it at the earliest record (or
   // at `endDate` when nothing billed), floored to local midnight.
   let from = startDate

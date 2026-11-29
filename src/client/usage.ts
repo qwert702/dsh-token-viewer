@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { SessionId, SessionSummary } from './types.ts'
 import { usePricingTable } from './balance.ts'
-import { collectRequestRecords, type RequestRecord, type UsageRange } from './derive.ts'
+import { collectRequestRecords, type RequestRecord, type ResolvedUsageRange, type UsageRange } from './derive.ts'
 
 /** Re-render cadence for the wall-clock-sensitive range boundaries. */
 const CLOCK_TICK_MS = 60_000
@@ -45,18 +45,20 @@ export function useNow(intervalMs: number = CLOCK_TICK_MS): number {
  * @param byId - SessionListState.byId snapshot.
  * @param range - selected preset.
  * @param nowMs - clock the range resolves against.
+ * @param custom - explicit bounds for the `custom` preset.
  * @returns records with session identity and per-record cost attached.
  */
 export function useUsageRecords(
   byId: Readonly<Record<SessionId, SessionSummary | undefined>>,
   range: UsageRange,
   nowMs: number,
+  custom?: ResolvedUsageRange,
 ): RequestRecord[] {
   const pricingRows = usePricingTable()
   return useMemo(
-    () => collectRequestRecords(byId, range, nowMs),
+    () => collectRequestRecords(byId, range, nowMs, custom),
     // The pricing rows are not read directly: they are the signal that
     // `setPricingTable` ran, and every record cost must reprice.
-    [byId, range, nowMs, pricingRows],
+    [byId, range, nowMs, custom?.startDate, custom?.endDate, pricingRows],
   )
 }

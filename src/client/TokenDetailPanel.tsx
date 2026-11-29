@@ -26,7 +26,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-token-meter/client'
 import {
   formatCostExact, formatTokensShort, modelStats, projectStats,
-  requestLogRows, resolveUsageRange, usageSummary, usageTrend, type UsageRange,
+  requestLogRows, resolveUsageRange, startOfLocalDay, usageSummary, usageTrend,
+  type ResolvedUsageRange, type UsageRange,
 } from './derive.ts'
 import { useNow, useUsageRecords } from './usage.ts'
 import { downloadRequestLog } from './export.ts'
@@ -41,6 +42,31 @@ export interface TokenDetailPanelInjected {
 
 /** Full props of the detail panel: root kit + open verb + locale. */
 export type TokenDetailPanelProps = PropsRuntime<'shell.overlay'> & TokenDetailPanelInjected & PropsLocale<'tokenViewer'>
+
+/** Milliseconds in one day. */
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Local `YYYY-MM-DD` for a date input value. */
+function dateInputValue(ms: number): string {
+  const d = new Date(ms)
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/**
+ * Parse a `YYYY-MM-DD` date input into local day bounds.
+ * @param value - the input value.
+ * @param endOfDay - whether to return 23:59:59.999 instead of 00:00.
+ * @returns epoch ms, or null for an empty/invalid value.
+ */
+function parseDateInput(value: string, endOfDay = false): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (match === null) return null
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  if (Number.isNaN(date.getTime())) return null
+  if (endOfDay) date.setHours(23, 59, 59, 999)
+  return date.getTime()
+}
 
 /** Clock label for one request row (HH:MM, plus date when not today). */
 function clockLabel(t: number): string {
@@ -162,12 +188,26 @@ export function TokenDetailPanel(props: TokenDetailPanelProps) {
  */
 function TokenDetailGate(props: TokenDetailPanelProps) {
   const open = useTokenDetailOpen()
-  // Range and tab live in the gate so closing the drawer (which unmounts the
-  // heavy body) does not reset the person's selection on reopen.
+  // Range, tab, and the custom window live in the gate so closing the drawer
+  // (which unmounts the heavy body) does not reset the person's selection.
   const [range, setRange] = useState<UsageRange>('today')
   const [tab, setTab] = useState<Tab>('logs')
+  const [customStart, setCustomStart] = useState(() => dateInputValue(Date.now() - 6 * DAY_MS))
+  const [customEnd, setCustomEnd] = useState(() => dateInputValue(Date.now()))
   return open
-    ? <TokenDetailBody {...props} range={range} tab={tab} onRange={setRange} onTab={setTab} />
+    ? (
+      <TokenDetailBody
+        {...props}
+        range={range}
+        tab={tab}
+        onRange={setRange}
+        onTab={setTab}
+        customStart={customStart}
+        customEnd={customEnd}
+        onCustomStart={setCustomStart}
+        onCustomEnd={setCustomEnd}
+      />
+    )
     : null
 }
 
@@ -177,6 +217,10 @@ interface TokenDetailBodyProps extends TokenDetailPanelProps {
   tab: Tab
   onRange: (range: UsageRange) => void
   onTab: (tab: Tab) => void
+  customStart: string
+  customEnd: string
+  onCustomStart: (value: string) => void
+  onCustomEnd: (value: string) => void
 }
 
 /**
@@ -184,7 +228,10 @@ interface TokenDetailBodyProps extends TokenDetailPanelProps {
  * @param props - root kit, session-open verb, locale, and the gate-held selection.
  * @returns the drawer.
  */
-function TokenDetailBody({ useSessions, useWorkspaces, t, openSession, range, tab, onRange, onTab }: TokenDetailBodyProps) {
+function TokenDetailBody({
+  useSessions, useWorkspaces, t, openSession, range, tab, onRange, onTab,
+  customStart, customEnd, onCustomStart, onCustomEnd,
+}: TokenDetailBodyProps) {
   const byId = useSessions((state) => state.byId)
   const workspaceItems = useWorkspaces((state) => state.items)
   const [query, setQuery] = useState('')
@@ -192,9 +239,14 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession, range, ta
   // A live clock keeps "today" and the trend bounds honest while the drawer
   // stays open across midnight; the fold re-runs once a minute at most.
   const now = useNow()
-  const records = useUsageRecords(byId, range, now)
+  const customWindow = useMemo<ResolvedUsageRange>(() => {
+    const start = parseDateInput(customStart) ?? startOfLocalDay(now)
+    const end = parseDateInput(customEnd, true) ?? now
+    return end >= start ? { startDate: start, endDate: end } : { startDate: end, endDate: start }
+  }, [customStart, customEnd, now])
+  const records = useUsageRecords(byId, range, now, customWindow)
   const summary = useMemo(() => usageSummary(records), [records])
-  const trend = useMemo(() => usageTrend(records, range, now), [records, range, now])
+  const trend = useMemo(() => usageTrend(records, range, now, customWindow), [records, range, now, customWindow])
   const models = useMemo(() => modelStats(records), [records])
   const projects = useMemo(() => projectStats(workspaceItems, records), [workspaceItems, records])
   const logs = useMemo(() => requestLogRows(records), [records])
@@ -220,12 +272,19 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession, range, ta
     return () => { document.removeEventListener('keydown', onKey) }
   }, [])
   const close = () => { tokenDetailStore.setOpen(false) }
-  const ranges: UsageRange[] = ['today', '7d', '14d', '30d', 'all']
-  const rangeLabelOf = (r: UsageRange): string => t(r === 'all' ? 'all' : r === 'today' ? 'today' : r === '7d' ? 'last7d' : r === '14d' ? 'last14d' : 'last30d')
+  const ranges: UsageRange[] = ['today', '7d', '14d', '30d', 'all', 'custom']
+  const rangeLabelOf = (r: UsageRange): string => t(
+    r === 'all' ? 'all'
+      : r === 'today' ? 'today'
+        : r === '7d' ? 'last7d'
+          : r === '14d' ? 'last14d'
+            : r === '30d' ? 'last30d'
+              : 'custom',
+  )
   const hitPercent = Math.max(0, Math.min(100, summary.cacheHitRate * 100))
   const hitPercentLabel = hitPercent.toFixed(hitPercent >= 99.95 ? 0 : 1)
   const tabs: Tab[] = ['logs', 'projects', 'models']
-  const resolved = resolveUsageRange(range, now)
+  const resolved = resolveUsageRange(range, now, customWindow)
   return (
     <div className={css.backdrop} onClick={close} data-token-detail>
       <div className={css.panel} role="dialog" aria-modal="true" aria-label={t('title')} onClick={(e) => { e.stopPropagation() }}>
@@ -258,6 +317,25 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession, range, ta
                 </button>
               ))}
             </div>
+            {range === 'custom' && (
+              <span className={css.customRange}>
+                <input
+                  type="date"
+                  className={css.dateInput}
+                  value={customStart}
+                  onChange={(event) => { onCustomStart(event.target.value) }}
+                  aria-label={t('startDate')}
+                />
+                <span className={css.dateDash} aria-hidden="true">–</span>
+                <input
+                  type="date"
+                  className={css.dateInput}
+                  value={customEnd}
+                  onChange={(event) => { onCustomEnd(event.target.value) }}
+                  aria-label={t('endDate')}
+                />
+              </span>
+            )}
           </div>
 
           <div className={css.hero}>

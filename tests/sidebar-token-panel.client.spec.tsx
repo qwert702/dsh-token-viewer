@@ -139,6 +139,25 @@ describe('SidebarTokenPanel', () => {
     await waitFor(() => expect(screen.getByText('¥170.37')).toBeTruthy())
   })
 
+  it('renders budget cards when the host reports limits', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown) => {
+      if (String(url).includes('/budget')) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, daily: 1, monthly: 10 }) }
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, isAvailable: true, currency: 'CNY', totalBalance: '10.00', grantedBalance: '0', toppedUpBalance: '10.00' }),
+      }
+    }))
+    const props = panelProps({
+      a: makeSummary('a', { uncached: 1200, output: 3450, cacheRead: 11000, cacheWrite: 300 }),
+    })
+    render(<SidebarTokenPanel {...props} />)
+    await waitFor(() => expect(screen.getByText('今日预算')).toBeTruthy())
+    expect(screen.getByText('本月预算')).toBeTruthy()
+  })
+
   it('opens a session from the conversation table', async () => {
     stubBalanceOk()
     const props = panelProps({

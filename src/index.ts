@@ -37,10 +37,16 @@ const DEFAULT_API_KEY_REF = 'DEEPSEEK_API_KEY'
 /** DeepSeek API base URL (adapter default). */
 const DEFAULT_BASE_URL = 'https://api.deepseek.com'
 
-/** Schema: the credential reference resolving to the API key, and the provider base URL. */
+/** Schema: the credential reference, the provider base URL, and the optional spend budgets. */
 const BALANCE_SCHEMA = z.object({
   apiKeyRef: z.string().default(DEFAULT_API_KEY_REF),
   baseURL: z.string().default(DEFAULT_BASE_URL),
+  budget: z.object({
+    /** Daily spend limit in CNY; 0 disables the card. */
+    daily: z.number().default(0),
+    /** Monthly spend limit in CNY; 0 disables the card. */
+    monthly: z.number().default(0),
+  }).default({ daily: 0, monthly: 0 }),
 })
 
 /**
@@ -54,6 +60,7 @@ export const Config = BALANCE_SCHEMA
 interface BalanceConfig {
   apiKeyRef: string
   baseURL: string
+  budget: { daily: number; monthly: number }
 }
 
 /** Per-model usage buckets folded from the session log. */
@@ -439,8 +446,19 @@ async function handlePricing(req: IncomingMessage, res: ServerResponse): Promise
 }
 
 /**
- * Register the usage projections, and the balance and pricing routes for the
- * browser half. The balance route reads the loader-applied entry config
+ * Serve the configured spend budgets for the browser half. Zero means "no
+ * budget"; the client hides the card instead of dividing by it.
+ * @param res - response the handler fully owns.
+ * @param config - resolved balance/route configuration.
+ */
+function handleBudget(res: ServerResponse, config: BalanceConfig): void {
+  res.writeHead(200, { 'content-type': 'application/json' })
+  res.end(JSON.stringify({ ok: true, daily: config.budget.daily, monthly: config.budget.monthly }))
+}
+
+/**
+ * Register the usage projections, and the balance, budget, and pricing routes
+ * for the browser half. The balance route reads the loader-applied entry config
  * (`apiKeyRef`, `baseURL`), falling back to the adapter defaults when the
  * entry carries no config.
  * @param ctx - host context carrying the webServer, credentials, and sessionProjections services.
@@ -451,6 +469,10 @@ export function apply(ctx: Context, config?: Partial<BalanceConfig>): void {
   const resolved: BalanceConfig = {
     apiKeyRef: config?.apiKeyRef ?? DEFAULT_API_KEY_REF,
     baseURL: config?.baseURL ?? DEFAULT_BASE_URL,
+    budget: {
+      daily: config?.budget?.daily ?? 0,
+      monthly: config?.budget?.monthly ?? 0,
+    },
   }
   const source = (): BalanceConfig => resolved
   ctx.effect(
@@ -460,6 +482,14 @@ export function apply(ctx: Context, config?: Partial<BalanceConfig>): void {
       handler: (req, res) => handleBalance(req, res, ctx, source),
     }),
     'dsh-token-viewer: balance route',
+  )
+  ctx.effect(
+    () => ctx.webServer.register({
+      kind: 'exact',
+      path: '/api/billing/budget',
+      handler: (_req, res) => handleBudget(res, source()),
+    }),
+    'dsh-token-viewer: budget route',
   )
   ctx.effect(
     () => ctx.webServer.register({
