@@ -8,7 +8,7 @@
  * Range presets resolve exactly like CC Switch (local midnight, N-day
  * windows). The CC Switch aggregate helpers are covered directly.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '../src/client/types.ts'
@@ -140,6 +140,17 @@ describe('TokenDetailPanel', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /会话A/ })[0]!)
     expect(props.openSession).toHaveBeenCalledWith(sid('a'))
     expect(tokenDetailStore.getSnapshot().open).toBe(false)
+  })
+
+  it('keeps the selected range and tab when the drawer is reopened', async () => {
+    render(<TokenDetailPanel {...panelProps({ byId: liveById() })} />)
+    fireEvent.click(screen.getByRole('button', { name: '14天' }))
+    fireEvent.click(screen.getByRole('tab', { name: '模型统计' }))
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }))
+    tokenDetailStore.setOpen(true)
+    await waitFor(() => expect(screen.getByRole('button', { name: '14天' })).toBeTruthy())
+    expect(screen.getByRole('button', { name: '14天' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('tab', { name: '模型统计' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('closes on the close button and on a backdrop click', () => {

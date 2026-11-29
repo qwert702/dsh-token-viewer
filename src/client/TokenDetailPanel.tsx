@@ -162,19 +162,31 @@ export function TokenDetailPanel(props: TokenDetailPanelProps) {
  */
 function TokenDetailGate(props: TokenDetailPanelProps) {
   const open = useTokenDetailOpen()
-  return open ? <TokenDetailBody {...props} /> : null
+  // Range and tab live in the gate so closing the drawer (which unmounts the
+  // heavy body) does not reset the person's selection on reopen.
+  const [range, setRange] = useState<UsageRange>('today')
+  const [tab, setTab] = useState<Tab>('logs')
+  return open
+    ? <TokenDetailBody {...props} range={range} tab={tab} onRange={setRange} onTab={setTab} />
+    : null
+}
+
+/** Drawer body props: the slot kit plus the gate-held selection. */
+interface TokenDetailBodyProps extends TokenDetailPanelProps {
+  range: UsageRange
+  tab: Tab
+  onRange: (range: UsageRange) => void
+  onTab: (tab: Tab) => void
 }
 
 /**
  * Render the right-side statistics drawer.
- * @param props - root kit, session-open verb, locale.
+ * @param props - root kit, session-open verb, locale, and the gate-held selection.
  * @returns the drawer.
  */
-function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDetailPanelProps) {
+function TokenDetailBody({ useSessions, useWorkspaces, t, openSession, range, tab, onRange, onTab }: TokenDetailBodyProps) {
   const byId = useSessions((state) => state.byId)
   const workspaceItems = useWorkspaces((state) => state.items)
-  const [range, setRange] = useState<UsageRange>('today')
-  const [tab, setTab] = useState<Tab>('logs')
   const [query, setQuery] = useState('')
   const [modelFilter, setModelFilter] = useState('')
   // A live clock keeps "today" and the trend bounds honest while the drawer
@@ -238,8 +250,9 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDe
                 <button
                   key={r}
                   type="button"
+                  aria-pressed={range === r}
                   className={range === r ? css.segmentActive : css.segment}
-                  onClick={() => { setRange(r) }}
+                  onClick={() => { onRange(r) }}
                 >
                   {rangeLabelOf(r)}
                 </button>
@@ -308,7 +321,7 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDe
                   role="tab"
                   aria-selected={tab === key}
                   className={tab === key ? css.tabActive : css.tab}
-                  onClick={() => { setTab(key) }}
+                  onClick={() => { onTab(key) }}
                 >
                   {t(key === 'logs' ? 'requestLogs' : key === 'projects' ? 'projectStats' : 'modelStats')}
                 </button>
