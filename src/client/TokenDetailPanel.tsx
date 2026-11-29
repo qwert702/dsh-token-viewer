@@ -29,6 +29,7 @@ import {
   requestLogRows, resolveUsageRange, usageSummary, usageTrend, type UsageRange,
 } from './derive.ts'
 import { useNow, useUsageRecords } from './usage.ts'
+import { downloadRequestLog } from './export.ts'
 import { requireKit } from './kit.ts'
 import { tokenDetailStore, useTokenDetailOpen } from './token-detail-store.ts'
 import css from './TokenDetailPanel.module.css'
@@ -203,6 +204,15 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDe
       <div className={css.panel} role="dialog" aria-modal="true" aria-label={t('title')} onClick={(e) => { e.stopPropagation() }}>
         <div className={css.header}>
           <div className={css.headerTitle}>{t('title')}</div>
+          <button
+            type="button"
+            className={css.export}
+            onClick={() => { downloadRequestLog(logs, range, t) }}
+            disabled={logs.length === 0}
+            title={t('exportCsv')}
+          >
+            {t('exportCsv')}
+          </button>
           <button type="button" className={css.close} onClick={close} aria-label={t('close')}>✕</button>
         </div>
         <div className={css.body}>

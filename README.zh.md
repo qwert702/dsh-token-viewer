@@ -8,7 +8,7 @@ DeepSeek Harness 网页端 **CC Switch 风格 Token 消耗统计**插件。纯�
 > ```
 > 重启 harness、刷新网页后，点击侧边栏面板列表里的 **Token** 图标；账号余额同时以 chip 形式显示在侧边栏底部。
 
-适配官方 **0.2.0-rc.2**（并兼容 0.1.6+——slot 名、投影 API 与服务契约在这些版本间均未变化；**v0.3.0** 起改用 loader 注入的插件 `Config` 导出作为配置通道，取代已移除的 `settings.register`）。早期版本会禁用官方 `ui-sidebar` 插件、fork 它的 `sidebar.workspaces.header` 插槽；该插槽在 0.1.6 已移除，因此 **v0.2.1 起不再覆盖任何官方插件**，改为注册进原生插槽。跑旧版 harness 请锁 v0.2.0。**v0.4.2** 在 0.2.0-rc.2 依赖树上重跑验证：`node test/smoke.cjs` 与 48 条组件测试（vitest，5 个 spec）全绿，`node scripts/build-client.mjs` 重建产物与 `lib/` 完全一致。**v0.5.0** 把主面板改成满高仪表盘，并修复「全部」范围的分桶、抽屉关闭时的后台重算、旧会话兜底与时间范围过期问题。**v0.5.1** 把六个插槽拆成五个独立的表面子插件（`src/client/plugins/`），由根插件组合挂载，也可单独 import 使用。
+适配官方 **0.2.0-rc.2**（并兼容 0.1.6+——slot 名、投影 API 与服务契约在这些版本间均未变化；**v0.3.0** 起改用 loader 注入的插件 `Config` 导出作为配置通道，取代已移除的 `settings.register`）。早期版本会禁用官方 `ui-sidebar` 插件、fork 它的 `sidebar.workspaces.header` 插槽；该插槽在 0.1.6 已移除，因此 **v0.2.1 起不再覆盖任何官方插件**，改为注册进原生插槽。跑旧版 harness 请锁 v0.2.0。**v0.4.2** 在 0.2.0-rc.2 依赖树上重跑验证：`node test/smoke.cjs` 与 51 条组件测试（vitest，6 个 spec）全绿，`node scripts/build-client.mjs` 重建产物与 `lib/` 完全一致。**v0.5.0** 把主面板改成满高仪表盘，并修复「全部」范围的分桶、抽屉关闭时的后台重算、旧会话兜底与时间范围过期问题。**v0.5.1** 把六个插槽拆成五个独立的表面子插件（`src/client/plugins/`），由根插件组合挂载，也可单独 import 使用。**v0.6.0** 在统计抽屉头部增加当前时间范围的 CSV 导出。
 
 ## 功能
 
@@ -21,6 +21,7 @@ DeepSeek Harness 网页端 **CC Switch 风格 Token 消耗统计**插件。纯�
   - **Hero** — 真实消耗（新增输入 + 输出 + 缓存写 + 缓存读）、请求数、总成本，下排五卡 + 缓存命中率进度条。
   - **趋势图** — 按每条请求自身的提交时间分桶（当天按小时、多天按天、更长范围按周/月，空桶补零），四个 token 序列 + 虚线成本线；「全部」从最早一条记录起算，桶数封顶 400，不再从 1970 年逐日铺开。
   - **三个 Tab** — 请求日志（最新在前；点击行打开该会话）、按项目统计、含平均成本的按模型统计。
+  - **CSV 导出** — 抽屉头部「导出 CSV」把当前时间范围内的请求日志（时间、会话、模型、四桶、成本）导出为带 BOM 的 UTF-8 CSV，Excel 可直接打开。
   - **时间范围** — 当天 / 7天 / 14天 / 30天 / 全部，与 CC Switch 完全一致（N−1 天前本地零点起）。
 - **按模型峰谷牌价计费** — 每条请求按其模型与提交时间计费：V4-Flash / V4-Pro 官方牌价（人民币/百万 tokens，缓存写按缓存未命中价），北京高峰（9–12 点、14–18 点）自动翻倍；带版本号的模型 id 前缀匹配，未知模型回退 V4-Flash 空闲价。牌价来自 `GET /api/billing/pricing`（统计抽屉拉取并以浏览器内置镜像表兜底），`PRICING_FALLBACK`（host 半区）保存当前牌价。
 - **余额路由** — `GET /api/billing/balance` 经 harness 凭据服务代理 DeepSeek `/user/balance`，API key 永不离开服务器。凭据引用（`apiKeyRef`，默认 `DEEPSEEK_API_KEY`）与提供方地址（`baseURL`）走 profile 中插件条目的 config，未配置时用默认值。

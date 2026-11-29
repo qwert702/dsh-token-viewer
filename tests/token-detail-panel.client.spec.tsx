@@ -105,6 +105,7 @@ describe('TokenDetailPanel', () => {
     expect(screen.getAllByText('总成本').length).toBeGreaterThan(0) // hero side + legend + log head
     expect(screen.getAllByText('新增输入').length).toBeGreaterThan(0) // hero mini + legend + log head
     expect(screen.getByText('使用趋势')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '导出 CSV' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: '请求日志' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: '项目统计' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: '模型统计' })).toBeTruthy()
