@@ -501,6 +501,10 @@ export function collectRecordsBetween(
   for (const summary of summaries) {
     const entries = summary.projectionValues?.usageLog?.entries ?? []
     if (entries.length > 0) {
+      // Entries append in commit order: when the newest one predates the
+      // window, the whole log does, so skip the scan (the panel's previous-
+      // period baselines run this fold every minute).
+      if (entries[entries.length - 1].t < startDate) continue
       for (const entry of entries) {
         if (inRange(entry.t)) push(summary, entry)
       }
