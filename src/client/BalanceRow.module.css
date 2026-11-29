@@ -9,6 +9,11 @@
   display: inline-flex;
 }
 
+.low,
+.low .refresh {
+  color: var(--dsw-alias-state-error-primary);
+}
+
 .refresh {
   cursor: pointer;
   width: 18px;

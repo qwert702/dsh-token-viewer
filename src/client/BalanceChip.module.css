@@ -70,6 +70,12 @@
   overflow: hidden;
 }
 
+.low,
+.low .mark,
+.low .amount {
+  color: var(--dsw-alias-state-error-primary);
+}
+
 .amountError {
   min-width: 0;
   color: var(--dsw-alias-state-error-primary);

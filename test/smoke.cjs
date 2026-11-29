@@ -302,6 +302,12 @@ async function checkHostHalf() {
   check(routes.includes('/api/billing/balance'), 'serves the balance route', routes.join(', '))
   check(routes.includes('/api/billing/budget'), 'serves the budget route', routes.join(', '))
   check(routes.includes('/api/billing/pricing'), 'serves the pricing route', routes.join(', '))
+
+  check(typeof host.applyPricingOverrides === 'function', 'exports applyPricingOverrides')
+  const merged = host.applyPricingOverrides(host.PRICING_FALLBACK, [
+    { model: 'my-model', inputPerM: 2, outputPerM: 3, cacheReadPerM: 0.1, cacheWritePerM: 2, peakMultiplier: 2 },
+  ])
+  check(merged['my-model']?.offPeak.inputPerM === 2 && merged['my-model']?.peak.outputPerM === 6, 'merges profile price overrides')
 }
 
 async function main() {

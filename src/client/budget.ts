@@ -10,6 +10,8 @@ import { useEffect, useState } from 'react'
 export interface BudgetConfig {
   daily: number
   monthly: number
+  /** Warn when the account balance falls below this CNY figure; 0 disables. */
+  balanceWarnBelow: number
 }
 
 /** Host route serving the configured budgets. */
@@ -28,7 +30,18 @@ function readBudget(body: unknown): BudgetConfig | null {
   const record = body as Record<string, unknown>
   if (record.ok !== true || typeof record.daily !== 'number' || typeof record.monthly !== 'number') return null
   if (!Number.isFinite(record.daily) || !Number.isFinite(record.monthly)) return null
-  return { daily: Math.max(0, record.daily), monthly: Math.max(0, record.monthly) }
+  const warn = typeof record.balanceWarnBelow === 'number' && Number.isFinite(record.balanceWarnBelow)
+    ? Math.max(0, record.balanceWarnBelow)
+    : 0
+  return { daily: Math.max(0, record.daily), monthly: Math.max(0, record.monthly), balanceWarnBelow: warn }
+}
+
+/**
+ * Clear the module-level cache; used by tests and after a profile config change.
+ * @returns nothing.
+ */
+export function resetBudgetCache(): void {
+  cache = null
 }
 
 /**

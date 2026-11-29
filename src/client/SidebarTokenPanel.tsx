@@ -229,7 +229,7 @@ function SidebarTokenBody({ useSessions, t, openSession }: SidebarTokenPanelProp
           </div>
         </div>
         <div className={css.headActions}>
-          <BalanceRow balance={balance.state} onRefresh={balance.refresh} t={t} />
+          <BalanceRow balance={balance.state} onRefresh={balance.refresh} warnBelow={budget?.balanceWarnBelow} t={t} />
           {hasUsage && (
             <button type="button" className={css.detailButton} onClick={() => { tokenDetailStore.setOpen(true) }}>
               {t('detail')} →

@@ -12,8 +12,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '../src/client/types.ts'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import { BalanceChip } from '../src/client/BalanceChip.tsx'
 import { BalanceRow } from '../src/client/BalanceRow.tsx'
 import { SidebarTokenPanel } from '../src/client/SidebarTokenPanel.tsx'
+import { resetBudgetCache } from '../src/client/budget.ts'
 import { currencySymbol, derivePerSession, formatMoney } from '../src/client/derive.ts'
 import { tokenDetailStore } from '../src/client/token-detail-store.ts'
 import { zh } from '../src/client/locales.ts'
@@ -23,6 +25,7 @@ const t: Parameters<typeof SidebarTokenPanel>[0]['t'] = makeTranslate(zh)
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  resetBudgetCache()
 })
 
 const sid = (k: string): SessionId => k as SessionId
@@ -105,6 +108,24 @@ describe('BalanceRow', () => {
     cleanup()
     const loading = render(<BalanceRow balance={{ status: 'loading' }} onRefresh={() => {}} t={t} />)
     expect(loading.container.firstChild).toBeNull()
+  })
+})
+
+describe('BalanceChip', () => {
+  it('marks the chip low when the balance is below the configured warning line', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: unknown) => {
+      if (String(url).includes('/budget')) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, daily: 0, monthly: 0, balanceWarnBelow: 100 }) }
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, isAvailable: true, currency: 'CNY', totalBalance: '10.00', grantedBalance: '0', toppedUpBalance: '10.00' }),
+      }
+    }))
+    const view = render(<BalanceChip wide t={t} />)
+    await waitFor(() => expect(view.container.querySelector('[data-low]')).toBeTruthy())
+    expect(view.getByText('10.00')).toBeTruthy()
   })
 })
 

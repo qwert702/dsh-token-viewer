@@ -37,7 +37,19 @@ const DEFAULT_API_KEY_REF = 'DEEPSEEK_API_KEY'
 /** DeepSeek API base URL (adapter default). */
 const DEFAULT_BASE_URL = 'https://api.deepseek.com'
 
-/** Schema: the credential reference, the provider base URL, and the optional spend budgets. */
+/** One model's price override, CNY per million tokens. */
+const PRICE_OVERRIDE_SCHEMA = z.object({
+  /** Model id or prefix (the longest prefix wins, like the built-in table). */
+  model: z.string(),
+  inputPerM: z.number().default(0),
+  outputPerM: z.number().default(0),
+  cacheReadPerM: z.number().default(0),
+  cacheWritePerM: z.number().default(0),
+  /** Peak-tier multiplier applied to every bucket; 0 falls back to 2. */
+  peakMultiplier: z.number().default(2),
+})
+
+/** Schema: credentials, provider URL, budgets, and optional price overrides. */
 const BALANCE_SCHEMA = z.object({
   apiKeyRef: z.string().default(DEFAULT_API_KEY_REF),
   baseURL: z.string().default(DEFAULT_BASE_URL),
@@ -47,6 +59,10 @@ const BALANCE_SCHEMA = z.object({
     /** Monthly spend limit in CNY; 0 disables the card. */
     monthly: z.number().default(0),
   }).default({ daily: 0, monthly: 0 }),
+  /** Warn when the account balance falls below this CNY figure; 0 disables. */
+  balanceWarnBelow: z.number().default(0),
+  /** Overrides merged over the official/builtin pricing table. */
+  pricing: z.array(PRICE_OVERRIDE_SCHEMA).default([]),
 })
 
 /**
@@ -57,10 +73,22 @@ const BALANCE_SCHEMA = z.object({
 export const Config = BALANCE_SCHEMA
 
 /** Resolved balance proxy configuration. */
+/** One user-configured price row. */
+export interface PriceOverride {
+  model: string
+  inputPerM: number
+  outputPerM: number
+  cacheReadPerM: number
+  cacheWritePerM: number
+  peakMultiplier: number
+}
+
 interface BalanceConfig {
   apiKeyRef: string
   baseURL: string
   budget: { daily: number; monthly: number }
+  balanceWarnBelow: number
+  pricing: PriceOverride[]
 }
 
 /** Per-model usage buckets folded from the session log. */
@@ -415,16 +443,59 @@ const PRICING_TTL_MS = 15 * 60 * 1000
 let pricingCache: { at: number; source: 'official' | 'builtin'; rows: PricingTable } | null = null
 
 /**
+ * Merge the profile's price overrides over a fetched/builtin table. Override
+ * keys match by model id or prefix (the browser picks the longest matching
+ * key), so a custom model can be priced without touching the source.
+ * @param rows - base pricing table.
+ * @param overrides - profile-configured rows.
+ * @returns the merged table; the base table itself when there are no overrides.
+ */
+export function applyPricingOverrides(rows: PricingTable, overrides: readonly PriceOverride[]): PricingTable {
+  if (overrides.length === 0) return rows
+  const next: PricingTable = { ...rows }
+  for (const override of overrides) {
+    const id = override.model.trim().toLowerCase()
+    if (id === '') continue
+    const factor = override.peakMultiplier > 0 ? override.peakMultiplier : 2
+    const price = (value: number): number => Math.max(0, Number.isFinite(value) ? value : 0)
+    const offPeak = {
+      inputPerM: price(override.inputPerM),
+      outputPerM: price(override.outputPerM),
+      cacheReadPerM: price(override.cacheReadPerM),
+      cacheWritePerM: price(override.cacheWritePerM),
+    }
+    next[id] = {
+      offPeak,
+      peak: {
+        inputPerM: offPeak.inputPerM * factor,
+        outputPerM: offPeak.outputPerM * factor,
+        cacheReadPerM: offPeak.cacheReadPerM * factor,
+        cacheWritePerM: offPeak.cacheWritePerM * factor,
+      },
+    }
+  }
+  return next
+}
+
+/**
  * Serve the provider pricing table: fetched from the official page with a
- * 15-minute cache, falling back to the built-in table on any failure. The
- * response marks the source so the browser can decide how loudly to trust it.
+ * 15-minute cache, falling back to the built-in table on any failure, with
+ * the profile's overrides merged over either source. The response marks the
+ * source so the browser can decide how loudly to trust it.
  * @param req - incoming request (unused; a bare GET).
  * @param res - response the handler fully owns.
+ * @param overrides - profile-configured price rows.
  */
-async function handlePricing(req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function handlePricing(req: IncomingMessage, res: ServerResponse, overrides: readonly PriceOverride[]): Promise<void> {
   const send = (source: 'official' | 'builtin', rows: PricingTable): void => {
     res.writeHead(200, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ ok: true, source, rows, fetchedAt: Date.now() }))
+    res.end(JSON.stringify({
+      ok: true,
+      source,
+      rows: applyPricingOverrides(rows, overrides),
+      overridden: overrides.length > 0,
+      fetchedAt: Date.now(),
+    }))
   }
   const now = Date.now()
   if (pricingCache !== null && now - pricingCache.at < PRICING_TTL_MS) {
@@ -453,7 +524,12 @@ async function handlePricing(req: IncomingMessage, res: ServerResponse): Promise
  */
 function handleBudget(res: ServerResponse, config: BalanceConfig): void {
   res.writeHead(200, { 'content-type': 'application/json' })
-  res.end(JSON.stringify({ ok: true, daily: config.budget.daily, monthly: config.budget.monthly }))
+  res.end(JSON.stringify({
+    ok: true,
+    daily: config.budget.daily,
+    monthly: config.budget.monthly,
+    balanceWarnBelow: config.balanceWarnBelow,
+  }))
 }
 
 /**
@@ -473,6 +549,8 @@ export function apply(ctx: Context, config?: Partial<BalanceConfig>): void {
       daily: config?.budget?.daily ?? 0,
       monthly: config?.budget?.monthly ?? 0,
     },
+    balanceWarnBelow: config?.balanceWarnBelow ?? 0,
+    pricing: config?.pricing ?? [],
   }
   const source = (): BalanceConfig => resolved
   ctx.effect(
@@ -495,7 +573,7 @@ export function apply(ctx: Context, config?: Partial<BalanceConfig>): void {
     () => ctx.webServer.register({
       kind: 'exact',
       path: '/api/billing/pricing',
-      handler: handlePricing,
+      handler: (req, res) => handlePricing(req, res, resolved.pricing),
     }),
     'dsh-token-viewer: pricing route',
   )

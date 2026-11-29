@@ -11,7 +11,7 @@ CC Switch-style token consumption statistics for the **DeepSeek Harness Web GUI*
 > To receive updates through **Plugins → Discover → Manage index sources**, add this index URL:
 > `https://raw.githubusercontent.com/qwert702/dsh-token-viewer/main/plugin-index.json`
 
-Targets harness **0.2.0-rc.2** (and 0.1.6+ — slot names, projection APIs, and service contracts are unchanged between those releases; **v0.3.0** switches to the loader-applied plugin `Config` export, the sanctioned config channel since the settings service became `SettingsForms`). Earlier versions of this plugin disabled the official `ui-sidebar` plugin and forked its `sidebar.workspaces.header` slot; that slot is gone in 0.1.6, so **v0.2.1 and later no longer override any official plugin** — it registers into the stock slots instead. On an older harness, pin v0.2.0. **v0.4.2** re-verified on the 0.2.0-rc.2 dependency tree: `node test/smoke.cjs` and 57 component tests (vitest, 6 specs) pass, and `node scripts/build-client.mjs` rebuilds `lib/` byte-identically. **v0.5.0** turns the main panel into a full-height dashboard and fixes the `all` trend bucketing, the background recompute while the drawer is closed, the per-session legacy fallback, and the stale range clock. **v0.5.1** splits the six slot entries into five independent surface sub-plugins (`src/client/plugins/`) composed by the root plugin and exported for standalone mounting. **v0.6.0** adds CSV export of the selected range from the statistics drawer. **v0.6.1** adds request-log search/model filtering and period-over-period changes on the dashboard's today and 7-day cards. **v0.6.2** skips out-of-window usageLog scans when folding records, so the dashboard's periodic recompute stays cheap. **v0.6.3** keeps the drawer's range and tab selection across close/reopen. **v0.7.0** adds a custom start/end range and today/monthly budget cards.
+Targets harness **0.2.0-rc.2** (and 0.1.6+ — slot names, projection APIs, and service contracts are unchanged between those releases; **v0.3.0** switches to the loader-applied plugin `Config` export, the sanctioned config channel since the settings service became `SettingsForms`). Earlier versions of this plugin disabled the official `ui-sidebar` plugin and forked its `sidebar.workspaces.header` slot; that slot is gone in 0.1.6, so **v0.2.1 and later no longer override any official plugin** — it registers into the stock slots instead. On an older harness, pin v0.2.0. **v0.4.2** re-verified on the 0.2.0-rc.2 dependency tree: `node test/smoke.cjs` and 58 component tests (vitest, 6 specs) pass, and `node scripts/build-client.mjs` rebuilds `lib/` byte-identically. **v0.5.0** turns the main panel into a full-height dashboard and fixes the `all` trend bucketing, the background recompute while the drawer is closed, the per-session legacy fallback, and the stale range clock. **v0.5.1** splits the six slot entries into five independent surface sub-plugins (`src/client/plugins/`) composed by the root plugin and exported for standalone mounting. **v0.6.0** adds CSV export of the selected range from the statistics drawer. **v0.6.1** adds request-log search/model filtering and period-over-period changes on the dashboard's today and 7-day cards. **v0.6.2** skips out-of-window usageLog scans when folding records, so the dashboard's periodic recompute stays cheap. **v0.6.3** keeps the drawer's range and tab selection across close/reopen. **v0.7.0** adds a custom start/end range and today/monthly budget cards. **v0.8.0** adds profile price overrides and a low-balance warning.
 
 ## Features
 
@@ -28,7 +28,7 @@ Targets harness **0.2.0-rc.2** (and 0.1.6+ — slot names, projection APIs, and 
   - **CSV export** — the drawer header's **Export CSV** writes the current range's request log (time, session, model, four buckets, cost) as a BOM-prefixed UTF-8 CSV that Excel opens directly.
   - **Kept selection** — closing and reopening the drawer keeps the last range and tab.
   - **Range presets** — today / 7d / 14d / 30d / all / custom; the first five resolve exactly like CC Switch (local midnight of N−1 days back), and custom takes two date inputs split on local day boundaries.
-- **Per-model peak/off-peak list pricing** — every request bills under its own model's provider list price (V4-Flash / V4-Pro, CNY per 1M tokens, cache writes at the cache-miss rate), split by the provider's Beijing peak windows (09:00–12:00 and 14:00–18:00, double the off-peak rate); versioned model ids match by prefix, unknown models fall back to the V4-Flash off-peak table. Prices come from `GET /api/billing/pricing` (fetched by the statistics drawer; the browser mirrors the built-in table as a fallback), and `PRICING_FALLBACK` in the host half holds the current list prices (see below).
+- **Per-model peak/off-peak list pricing** — every request bills under its own model's provider list price (V4-Flash / V4-Pro, CNY per 1M tokens, cache writes at the cache-miss rate), split by the provider's Beijing peak windows (09:00–12:00 and 14:00–18:00, double the off-peak rate); versioned model ids match by prefix, unknown models fall back to the V4-Flash off-peak table. Prices come from `GET /api/billing/pricing` (fetched by the statistics drawer; the browser mirrors the built-in table as a fallback), and `PRICING_FALLBACK` in the host half holds the current list prices; the profile's `pricing` array can override or add models by longest-prefix match (see below).
 - **Balance route** — `GET /api/billing/balance` proxies DeepSeek's `/user/balance` through the harness credentials service; the API key never leaves the server. The credential reference (`apiKeyRef`, default `DEEPSEEK_API_KEY`) and provider base URL (`baseURL`) ride the plugin entry's config in the profile (defaults apply when unset).
 
 ## Screenshots
@@ -75,6 +75,26 @@ Set daily/monthly limits (CNY; 0 disables a card) on the plugin entry's config:
 ```
 
 The host serves them at `GET /api/billing/budget`; the dashboard shows today/monthly progress and switches the card to the error colour past the limit.
+
+`balanceWarnBelow` sets the low-balance warning line (0 disables it): below that figure the sidebar chip and the panel's balance row turn red.
+
+## Custom pricing
+
+The `pricing` array overrides or adds model prices by id/prefix (CNY per 1M tokens; `peakMultiplier` defaults to 2):
+
+```yaml
+- id: ui-token-viewer
+  config:
+    pricing:
+      - model: my-model
+        inputPerM: 2
+        outputPerM: 3
+        cacheReadPerM: 0.1
+        cacheWritePerM: 2
+        peakMultiplier: 2
+```
+
+Matching follows the built-in table: the longest prefix wins, and unknown models still fall back to V4-Flash off-peak.
 
 ## Model pricing
 

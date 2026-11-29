@@ -15,6 +15,7 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: pulls ui-sidebar's SlotMap merge (the sidebar.footer.action entry).
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import { useBalance } from './balance.ts'
+import { useBudget } from './budget.ts'
 import { currencySymbol, formatMoney } from './derive.ts'
 import css from './BalanceChip.module.css'
 
@@ -34,19 +35,27 @@ export type BalanceChipProps = BalanceChipOwnerProps & PropsLocale<'tokenViewer'
  */
 export function BalanceChip({ wide, t }: BalanceChipProps) {
   const balance = useBalance()
+  const budget = useBudget()
   const symbol = balance.state.status === 'ok' ? currencySymbol(balance.state.balance.currency) : ''
   const amount = balance.state.status === 'ok' ? formatMoney(balance.state.balance.totalBalance) : null
+  const total = balance.state.status === 'ok' ? Number(balance.state.balance.totalBalance) : Number.NaN
+  const low = budget !== null
+    && budget.balanceWarnBelow > 0
+    && Number.isFinite(total)
+    && total < budget.balanceWarnBelow
+  const figured = `${t('balance')}: ${symbol}${amount ?? '—'}`
   const label = balance.state.status === 'error'
     ? `${t('balance')}: ${t('balanceUnavailable')}`
-    : `${t('balance')}: ${symbol}${amount ?? '—'}`
+    : low ? `${t('balanceLow')} · ${figured}` : figured
   return (
     <button
       type="button"
-      className={wide ? css.action : css.rail}
+      className={`${wide ? css.action : css.rail}${low ? ` ${css.low}` : ''}`}
       onClick={balance.refresh}
       title={label}
       aria-label={t('refresh')}
       data-token-viewer-balance
+      data-low={low ? '' : undefined}
     >
       <span className={css.mark} aria-hidden="true">{symbol === '' ? '¥' : symbol}</span>
       {wide && (

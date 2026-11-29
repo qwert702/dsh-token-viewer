@@ -11,7 +11,7 @@ DeepSeek Harness 网页端 **CC Switch 风格 Token 消耗统计**插件。纯�
 > 要通过 **Plugins → Discover → Manage index sources** 接收更新，添加索引地址：
 > `https://raw.githubusercontent.com/qwert702/dsh-token-viewer/main/plugin-index.json`
 
-适配官方 **0.2.0-rc.2**（并兼容 0.1.6+——slot 名、投影 API 与服务契约在这些版本间均未变化；**v0.3.0** 起改用 loader 注入的插件 `Config` 导出作为配置通道，取代已移除的 `settings.register`）。早期版本会禁用官方 `ui-sidebar` 插件、fork 它的 `sidebar.workspaces.header` 插槽；该插槽在 0.1.6 已移除，因此 **v0.2.1 起不再覆盖任何官方插件**，改为注册进原生插槽。跑旧版 harness 请锁 v0.2.0。**v0.4.2** 在 0.2.0-rc.2 依赖树上重跑验证：`node test/smoke.cjs` 与 57 条组件测试（vitest，6 个 spec）全绿，`node scripts/build-client.mjs` 重建产物与 `lib/` 完全一致。**v0.5.0** 把主面板改成满高仪表盘，并修复「全部」范围的分桶、抽屉关闭时的后台重算、旧会话兜底与时间范围过期问题。**v0.5.1** 把六个插槽拆成五个独立的表面子插件（`src/client/plugins/`），由根插件组合挂载，也可单独 import 使用。**v0.6.0** 在统计抽屉头部增加当前时间范围的 CSV 导出。**v0.6.1** 增加请求日志搜索/模型筛选，仪表盘今日与近 7 天卡片带「较上期」对比。**v0.6.2** 记录折叠跳过窗口外的 usageLog，减少仪表盘周期性重算。**v0.6.3** 关闭抽屉时保留时间范围与 Tab 选择。**v0.7.0** 增加自定义起止日期与今日/本月预算卡片。
+适配官方 **0.2.0-rc.2**（并兼容 0.1.6+——slot 名、投影 API 与服务契约在这些版本间均未变化；**v0.3.0** 起改用 loader 注入的插件 `Config` 导出作为配置通道，取代已移除的 `settings.register`）。早期版本会禁用官方 `ui-sidebar` 插件、fork 它的 `sidebar.workspaces.header` 插槽；该插槽在 0.1.6 已移除，因此 **v0.2.1 起不再覆盖任何官方插件**，改为注册进原生插槽。跑旧版 harness 请锁 v0.2.0。**v0.4.2** 在 0.2.0-rc.2 依赖树上重跑验证：`node test/smoke.cjs` 与 58 条组件测试（vitest，6 个 spec）全绿，`node scripts/build-client.mjs` 重建产物与 `lib/` 完全一致。**v0.5.0** 把主面板改成满高仪表盘，并修复「全部」范围的分桶、抽屉关闭时的后台重算、旧会话兜底与时间范围过期问题。**v0.5.1** 把六个插槽拆成五个独立的表面子插件（`src/client/plugins/`），由根插件组合挂载，也可单独 import 使用。**v0.6.0** 在统计抽屉头部增加当前时间范围的 CSV 导出。**v0.6.1** 增加请求日志搜索/模型筛选，仪表盘今日与近 7 天卡片带「较上期」对比。**v0.6.2** 记录折叠跳过窗口外的 usageLog，减少仪表盘周期性重算。**v0.6.3** 关闭抽屉时保留时间范围与 Tab 选择。**v0.7.0** 增加自定义起止日期与今日/本月预算卡片。**v0.8.0** 增加自定义价表覆盖与低余额提醒。
 
 ## 功能
 
@@ -28,7 +28,7 @@ DeepSeek Harness 网页端 **CC Switch 风格 Token 消耗统计**插件。纯�
   - **CSV 导出** — 抽屉头部「导出 CSV」把当前时间范围内的请求日志（时间、会话、模型、四桶、成本）导出为带 BOM 的 UTF-8 CSV，Excel 可直接打开。
   - **状态保留** — 关闭再打开抽屉时保留上次选择的时间范围与 Tab。
   - **时间范围** — 当天 / 7天 / 14天 / 30天 / 全部 / 自定义，前五档与 CC Switch 完全一致（N−1 天前本地零点起）；自定义用两个日期选择器按本地日界切分。
-- **按模型峰谷牌价计费** — 每条请求按其模型与提交时间计费：V4-Flash / V4-Pro 官方牌价（人民币/百万 tokens，缓存写按缓存未命中价），北京高峰（9–12 点、14–18 点）自动翻倍；带版本号的模型 id 前缀匹配，未知模型回退 V4-Flash 空闲价。牌价来自 `GET /api/billing/pricing`（统计抽屉拉取并以浏览器内置镜像表兜底），`PRICING_FALLBACK`（host 半区）保存当前牌价。
+- **按模型峰谷牌价计费** — 每条请求按其模型与提交时间计费：V4-Flash / V4-Pro 官方牌价（人民币/百万 tokens，缓存写按缓存未命中价），北京高峰（9–12 点、14–18 点）自动翻倍；带版本号的模型 id 前缀匹配，未知模型回退 V4-Flash 空闲价。牌价来自 `GET /api/billing/pricing`（统计抽屉拉取并以浏览器内置镜像表兜底），`PRICING_FALLBACK`（host 半区）保存当前牌价；profile 配置可用 `pricing` 数组覆盖或新增模型价（最长前缀匹配）。
 - **余额路由** — `GET /api/billing/balance` 经 harness 凭据服务代理 DeepSeek `/user/balance`，API key 永不离开服务器。凭据引用（`apiKeyRef`，默认 `DEEPSEEK_API_KEY`）与提供方地址（`baseURL`）走 profile 中插件条目的 config，未配置时用默认值。
 
 ## 截图
@@ -75,6 +75,26 @@ TypeScript monorepo 源码（提取自 `deepseek-ai/deepseek-harness`）保存�
 ```
 
 host 通过 `GET /api/billing/budget` 下发；主面板显示今日与本月预算进度，超出后卡片变红并显示「已超预算」。
+
+`balanceWarnBelow` 设置余额提醒线（0 表示关闭）：余额低于该值时，侧边栏余额 chip 与面板余额行变红。
+
+## 自定义价表
+
+`pricing` 数组按模型 id 或前缀覆盖/新增牌价（CNY / 百万 tokens；`peakMultiplier` 默认 2）：
+
+```yaml
+- id: ui-token-viewer
+  config:
+    pricing:
+      - model: my-model
+        inputPerM: 2
+        outputPerM: 3
+        cacheReadPerM: 0.1
+        cacheWritePerM: 2
+        peakMultiplier: 2
+```
+
+匹配规则与内置表一致：最长前缀优先；未知模型仍回退 V4-Flash 谷时价。
 
 ## 模型牌价
 

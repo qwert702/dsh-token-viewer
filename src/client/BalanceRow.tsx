@@ -14,6 +14,8 @@ import css from './BalanceRow.module.css'
 export type BalanceRowProps = {
   balance: BalanceState
   onRefresh: () => void
+  /** Warn colour when the balance falls below this figure; 0/undefined disables. */
+  warnBelow?: number
 } & PropsLocale<'tokenViewer'>
 
 /**
@@ -21,12 +23,18 @@ export type BalanceRowProps = {
  * @param props - balance fetch state, refresh verb, and locale seat.
  * @returns the balance row element, or null while loading.
  */
-export function BalanceRow({ balance, onRefresh, t }: BalanceRowProps) {
+export function BalanceRow({ balance, onRefresh, warnBelow, t }: BalanceRowProps) {
   if (balance.status === 'ok' && balance.balance !== null) {
+    const total = Number(balance.balance.totalBalance)
+    const low = warnBelow !== undefined
+      && warnBelow > 0
+      && Number.isFinite(total)
+      && total < warnBelow
     return (
       <span
-        className={css.balance}
-        title={`${t('balance')}: ${currencySymbol(balance.balance.currency)}${formatMoney(balance.balance.totalBalance)}`}
+        className={`${css.balance}${low ? ` ${css.low}` : ''}`}
+        title={`${low ? `${t('balanceLow')} · ` : ''}${t('balance')}: ${currencySymbol(balance.balance.currency)}${formatMoney(balance.balance.totalBalance)}`}
+        data-low={low ? '' : undefined}
       >
         {currencySymbol(balance.balance.currency)}{formatMoney(balance.balance.totalBalance)}
         <button type="button" className={css.refresh} onClick={onRefresh} aria-label={t('refresh')}>⟳</button>
