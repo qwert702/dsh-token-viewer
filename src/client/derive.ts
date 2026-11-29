@@ -460,22 +460,21 @@ export function resolveUsageRange(range: UsageRange, nowMs: number = Date.now())
 }
 
 /**
- * Collect every session's per-request records within the range. A Session
- * without usageLog entries falls back to one synthesized record at its last
- * activity, modeled from its cumulative tokenUsage and its modelUsage model —
- * the numbers stay approximate only for that legacy tail. The fallback is
- * judged per Session, so a logged Session never hides an unlogged one.
+ * Collect every session's per-request records inside one concrete window. A
+ * Session without usageLog entries falls back to one synthesized record at its
+ * last activity, modeled from its cumulative tokenUsage and its modelUsage
+ * model — the numbers stay approximate only for that legacy tail. The fallback
+ * is judged per Session, so a logged Session never hides an unlogged one.
  * @param byId - SessionListState.byId snapshot.
- * @param range - selected preset.
- * @param nowMs - clock the range resolves against.
+ * @param startDate - inclusive lower bound, epoch ms.
+ * @param endDate - inclusive upper bound, epoch ms.
  * @returns records with session identity, bucketed cost attached.
  */
-export function collectRequestRecords(
+export function collectRecordsBetween(
   byId: Readonly<Record<SessionId, SessionSummary | undefined>>,
-  range: UsageRange,
-  nowMs: number = Date.now(),
+  startDate: number,
+  endDate: number,
 ): RequestRecord[] {
-  const { startDate, endDate } = resolveUsageRange(range, nowMs)
   const inRange = (t: number): boolean => t >= startDate && t <= endDate
   const summaries: SessionSummary[] = []
   for (const key of Object.keys(byId)) {
@@ -529,6 +528,23 @@ export function collectRequestRecords(
   return records
 }
 
+/**
+ * Collect every session's per-request records within a preset. Resolves the
+ * preset to concrete bounds and delegates to {@link collectRecordsBetween}.
+ * @param byId - SessionListState.byId snapshot.
+ * @param range - selected preset.
+ * @param nowMs - clock the range resolves against.
+ * @returns records with session identity, bucketed cost attached.
+ */
+export function collectRequestRecords(
+  byId: Readonly<Record<SessionId, SessionSummary | undefined>>,
+  range: UsageRange,
+  nowMs: number = Date.now(),
+): RequestRecord[] {
+  const { startDate, endDate } = resolveUsageRange(range, nowMs)
+  return collectRecordsBetween(byId, startDate, endDate)
+}
+
 /** CC Switch's UsageSummary: headline figures over a set of requests. */
 export interface UsageSummary {
   requests: number
@@ -576,6 +592,19 @@ export function usageSummary(records: readonly RequestRecord[]): UsageSummary {
     realTotal: input + output + cacheWrite + cacheRead,
     cacheHitRate: cacheable > 0 ? cacheRead / cacheable : 0,
   }
+}
+
+/**
+ * Relative change between two period totals, as a ratio (0.124 = +12.4%).
+ * Returns null when the previous period has no base to compare against, so a
+ * first-ever day never renders a meaningless +∞%.
+ * @param current - current period figure.
+ * @param previous - previous period figure.
+ * @returns the ratio, or null when uncomparable.
+ */
+export function periodDelta(current: number, previous: number): number | null {
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || previous <= 0) return null
+  return (current - previous) / previous
 }
 
 /** One trend bucket: hourly for the day preset, daily otherwise. */

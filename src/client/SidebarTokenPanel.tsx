@@ -28,8 +28,8 @@ import { useBalance } from './balance.ts'
 import { requireKit } from './kit.ts'
 import { BalanceRow } from './BalanceRow.tsx'
 import {
-  derivePerSession, deriveSidebarTotals, formatCostExact, formatTokens, startOfLocalDay,
-  usageSummary, usageTrend, type TrendBucket,
+  collectRecordsBetween, derivePerSession, deriveSidebarTotals, formatCostExact, formatTokens,
+  periodDelta, startOfLocalDay, usageSummary, usageTrend, type TrendBucket,
 } from './derive.ts'
 import { useNow, useUsageRecords } from './usage.ts'
 import { tokenDetailStore } from './token-detail-store.ts'
@@ -45,6 +45,20 @@ export type SidebarTokenPanelProps = PropsRuntime<'main'> & SidebarTokenPanelInj
 
 /** Two-digit zero pad. */
 const pad = (n: number): string => String(n).padStart(2, '0')
+
+/** Milliseconds in one day. */
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Format a period-over-period ratio for a stat hint.
+ * @param delta - ratio from `periodDelta`, or null when uncomparable.
+ * @returns `+12.4%` / `-3.1%` / `—`.
+ */
+function formatDelta(delta: number | null): string {
+  if (delta === null) return '—'
+  const percent = delta * 100
+  return `${percent >= 0 ? '+' : ''}${percent.toFixed(1)}%`
+}
 
 /** Date label for a session's last activity (`M/D`, plus the year when not this year). */
 function activityLabel(t: number, now: number): string {
@@ -147,9 +161,21 @@ function SidebarTokenBody({ useSessions, t, openSession }: SidebarTokenPanelProp
   const now = useNow()
   const weekRecords = useUsageRecords(byId, '7d', now)
   const todayStart = startOfLocalDay(now)
+  const weekStart = startOfLocalDay(now - 6 * DAY_MS)
   const today = useMemo(() => usageSummary(weekRecords.filter((record) => record.t >= todayStart)), [weekRecords, todayStart])
   const week = useMemo(() => usageSummary(weekRecords), [weekRecords])
   const trend = useMemo(() => usageTrend(weekRecords, '7d', now), [weekRecords, now])
+  // Previous-period baselines for the hero hints: yesterday's same elapsed span
+  // and the seven days before the current window. Token counts only, so the
+  // comparison does not depend on which pricing table is installed.
+  const previousToday = useMemo(
+    () => usageSummary(collectRecordsBetween(byId, todayStart - (now - todayStart), todayStart - 1)),
+    [byId, todayStart, now],
+  )
+  const previousWeek = useMemo(
+    () => usageSummary(collectRecordsBetween(byId, weekStart - 7 * DAY_MS, weekStart - 1)),
+    [byId, weekStart],
+  )
 
   const input = totals.uncached + totals.cacheRead + totals.cacheWrite
   const realTotal = input + totals.output
@@ -190,12 +216,12 @@ function SidebarTokenBody({ useSessions, t, openSession }: SidebarTokenPanelProp
                 <StatCard
                   label={t('todayTokens')}
                   value={formatTokens(today.realTotal)}
-                  hint={`${t('totalCost')} ${formatCostExact(today.cost, 4)}`}
+                  hint={`${t('totalCost')} ${formatCostExact(today.cost, 4)} · ${t('vsPrev')} ${formatDelta(periodDelta(today.realTotal, previousToday.realTotal))}`}
                 />
                 <StatCard
                   label={t('weekRequests')}
                   value={week.requests.toLocaleString()}
-                  hint={`${t('totalCost')} ${formatCostExact(week.cost, 4)}`}
+                  hint={`${t('totalCost')} ${formatCostExact(week.cost, 4)} · ${t('vsPrev')} ${formatDelta(periodDelta(week.requests, previousWeek.requests))}`}
                 />
                 <StatCard
                   label={t('cacheHitRate')}

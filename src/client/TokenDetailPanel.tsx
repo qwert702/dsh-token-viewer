@@ -175,6 +175,8 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDe
   const workspaceItems = useWorkspaces((state) => state.items)
   const [range, setRange] = useState<UsageRange>('today')
   const [tab, setTab] = useState<Tab>('logs')
+  const [query, setQuery] = useState('')
+  const [modelFilter, setModelFilter] = useState('')
   // A live clock keeps "today" and the trend bounds honest while the drawer
   // stays open across midnight; the fold re-runs once a minute at most.
   const now = useNow()
@@ -184,6 +186,19 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDe
   const models = useMemo(() => modelStats(records), [records])
   const projects = useMemo(() => projectStats(workspaceItems, records), [workspaceItems, records])
   const logs = useMemo(() => requestLogRows(records), [records])
+  const modelOptions = useMemo(() => {
+    const seen = new Set<string>()
+    for (const record of logs) if (record.model !== '') seen.add(record.model)
+    return [...seen].sort()
+  }, [logs])
+  const filteredLogs = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return logs.filter((record) => {
+      if (modelFilter !== '' && record.model !== modelFilter) return false
+      if (needle === '') return true
+      return record.sessionTitle.toLowerCase().includes(needle) || record.model.toLowerCase().includes(needle)
+    })
+  }, [logs, modelFilter, query])
   const isZh = t('today') === '当天'
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -207,8 +222,8 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDe
           <button
             type="button"
             className={css.export}
-            onClick={() => { downloadRequestLog(logs, range, t) }}
-            disabled={logs.length === 0}
+            onClick={() => { downloadRequestLog(filteredLogs, range, t) }}
+            disabled={filteredLogs.length === 0}
             title={t('exportCsv')}
           >
             {t('exportCsv')}
@@ -301,36 +316,57 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDe
             </div>
 
             {tab === 'logs' && (
-              <div className={css.table}>
-                <div className={css.tableHead}>
-                  <span className={css.colTime}>{t('time')}</span>
-                  <span className={css.colSession}>{t('byConversation')}</span>
-                  <span className={css.colModel}>{t('model')}</span>
-                  <span className={css.colNum}>{t('freshInput')}</span>
-                  <span className={css.colNum}>{t('output')}</span>
-                  <span className={css.colNum}>{t('cacheRead')}</span>
-                  <span className={css.colNum}>{t('totalCost')}</span>
+              <>
+                <div className={css.logTools}>
+                  <input
+                    className={css.search}
+                    value={query}
+                    onChange={(event) => { setQuery(event.target.value) }}
+                    placeholder={t('searchPlaceholder')}
+                    aria-label={t('search')}
+                  />
+                  <select
+                    className={css.modelSelect}
+                    value={modelFilter}
+                    onChange={(event) => { setModelFilter(event.target.value) }}
+                    aria-label={t('model')}
+                  >
+                    <option value="">{t('allModels')}</option>
+                    {modelOptions.map((model) => <option key={model} value={model}>{model}</option>)}
+                  </select>
+                  <span className={css.logCount}>{filteredLogs.length} / {logs.length}</span>
                 </div>
-                {logs.length === 0
-                  ? <div className={css.tableRow}>{t('noData')}</div>
-                  : logs.map((row, index) => (
-                    <button
-                      key={`${row.sessionId}:${row.t}:${index}`}
-                      type="button"
-                      className={css.logRow}
-                      onClick={() => { openSession(row.sessionId); close() }}
-                      title={row.sessionTitle}
-                    >
-                      <span className={css.colTime}>{clockLabel(row.t)}</span>
-                      <span className={css.colSession}>{row.sessionTitle}</span>
-                      <span className={css.colModel} title={row.model}>{row.model === '' ? '—' : row.model}</span>
-                      <span className={css.colNum}>{row.i.toLocaleString()}</span>
-                      <span className={css.colNum}>{row.o.toLocaleString()}</span>
-                      <span className={css.colNum}>{row.r.toLocaleString()}</span>
-                      <span className={css.colNum}>{formatCostExact(row.cost, 6)}</span>
-                    </button>
-                  ))}
-              </div>
+                <div className={css.table}>
+                  <div className={css.tableHead}>
+                    <span className={css.colTime}>{t('time')}</span>
+                    <span className={css.colSession}>{t('byConversation')}</span>
+                    <span className={css.colModel}>{t('model')}</span>
+                    <span className={css.colNum}>{t('freshInput')}</span>
+                    <span className={css.colNum}>{t('output')}</span>
+                    <span className={css.colNum}>{t('cacheRead')}</span>
+                    <span className={css.colNum}>{t('totalCost')}</span>
+                  </div>
+                  {filteredLogs.length === 0
+                    ? <div className={css.tableRow}>{t(query.trim() !== '' || modelFilter !== '' ? 'noMatch' : 'noData')}</div>
+                    : filteredLogs.map((row, index) => (
+                      <button
+                        key={`${row.sessionId}:${row.t}:${index}`}
+                        type="button"
+                        className={css.logRow}
+                        onClick={() => { openSession(row.sessionId); close() }}
+                        title={row.sessionTitle}
+                      >
+                        <span className={css.colTime}>{clockLabel(row.t)}</span>
+                        <span className={css.colSession}>{row.sessionTitle}</span>
+                        <span className={css.colModel} title={row.model}>{row.model === '' ? '—' : row.model}</span>
+                        <span className={css.colNum}>{row.i.toLocaleString()}</span>
+                        <span className={css.colNum}>{row.o.toLocaleString()}</span>
+                        <span className={css.colNum}>{row.r.toLocaleString()}</span>
+                        <span className={css.colNum}>{formatCostExact(row.cost, 6)}</span>
+                      </button>
+                    ))}
+                </div>
+              </>
             )}
 
             {tab === 'projects' && (

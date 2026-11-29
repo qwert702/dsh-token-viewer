@@ -17,7 +17,7 @@ import { TokenDetailPanel } from '../src/client/TokenDetailPanel.tsx'
 import { tokenDetailStore } from '../src/client/token-detail-store.ts'
 import {
   DEFAULT_TOKEN_PRICES, collectRequestRecords, estimateCost, estimateRequestCost, formatCost, formatCostExact, formatTokensShort,
-  isPeakHour, modelStats, pricesForModel, projectStats, requestLogRows, resolveUsageRange, usageSummary, usageTrend,
+  isPeakHour, modelStats, periodDelta, pricesForModel, projectStats, requestLogRows, resolveUsageRange, usageSummary, usageTrend,
   type UsageLogEntry,
 } from '../src/client/derive.ts'
 import { zh } from '../src/client/locales.ts'
@@ -113,6 +113,19 @@ describe('TokenDetailPanel', () => {
     expect(screen.getAllByText('会话A').length).toBeGreaterThan(0) // two billed requests on session a
   })
 
+  it('filters the request log by session text and model', () => {
+    render(<TokenDetailPanel {...panelProps({ byId: liveById() })} />)
+    const search = screen.getByRole('textbox', { name: '搜索' })
+    fireEvent.change(search, { target: { value: '不存在的会话' } })
+    expect(screen.getByText('没有匹配的请求')).toBeTruthy()
+    fireEvent.change(search, { target: { value: '会话A' } })
+    expect(screen.getAllByRole('button', { name: /会话A/ })).toHaveLength(2)
+    const select = screen.getByRole('combobox', { name: '模型' })
+    fireEvent.change(select, { target: { value: 'deepseek-v4-pro' } })
+    expect(screen.getAllByRole('button', { name: /会话A/ })).toHaveLength(1)
+    expect(screen.getByText('1 / 2')).toBeTruthy()
+  })
+
   it('switches tabs to the model table and back to projects', () => {
     render(<TokenDetailPanel {...panelProps({ byId: liveById(), items: workspaceItems.slice(0, 1) })} />)
     fireEvent.click(screen.getByRole('tab', { name: '模型统计' }))
@@ -171,6 +184,13 @@ describe('CC Switch statistics helpers', () => {
     expect(estimateRequestCost(usage, 'deepseek-v4-flash', offPeak)).toBeCloseTo(1.5 + 4.5)
     expect(estimateRequestCost(usage, 'deepseek-v4-flash', peak)).toBeCloseTo(3 + 9)
     expect(estimateRequestCost(usage, 'deepseek-v4-pro', offPeak)).toBeCloseTo(4.5 + 13.5)
+  })
+
+  it('periodDelta compares two period totals without dividing by zero', () => {
+    expect(periodDelta(150, 100)).toBeCloseTo(0.5)
+    expect(periodDelta(50, 100)).toBeCloseTo(-0.5)
+    expect(periodDelta(100, 0)).toBeNull()
+    expect(periodDelta(100, Number.NaN)).toBeNull()
   })
 
   it('formatCost renders ¥ with two decimals at and above a cent', () => {
