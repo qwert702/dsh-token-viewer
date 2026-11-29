@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "title": {
+    "en": "qwert702 DSH plugins",
+    "zh": "qwert702 的 DSH 插件"
+  },
+  "description": {
+    "en": "Plugin index for the dsh-token-viewer bundle.",
+    "zh": "dsh-token-viewer 插件的索引。"
+  },
+  "metadata": {},
+  "plugins": [
+    {
+      "name": "dsh-token-viewer",
+      "title": {
+        "en": "Token Viewer",
+        "zh": "Token 消耗统计"
+      },
+      "description": {
+        "en": "Token consumption dashboard, account balance, composer usage strip, CC Switch-style statistics drawer with CSV export, and a pricing-tier pet.",
+        "zh": "Token 消耗仪表盘、账户余额、输入区用量条、CC Switch 风格统计抽屉（支持 CSV 导出）与牌价时段宠物。"
+      },
+      "author": "qwert702",
+      "repository": {
+        "url": "https://github.com/qwert702/dsh-token-viewer"
+      },
+      "metadata": {
+        "keywords": [
+          "token",
+          "usage",
+          "deepseek",
+          "dashboard"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.6.3",
+          "publishTimestamp": 1795934036,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/qwert702/dsh-token-viewer",
+            "commit": "6385faabc9e35cf2112876cf66fc2317d1661653"
+          },
+          "engines": {}
+        },
+        {
+          "version": "0.6.2",
+          "publishTimestamp": 1795933348,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/qwert702/dsh-token-viewer",
+            "commit": "017775f339eeee8c0d2da8ec5ad3fd17865ce8f3"
+          },
+          "engines": {}
+        },
+        {
+          "version": "0.6.1",
+          "publishTimestamp": 1795933279,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/qwert702/dsh-token-viewer",
+            "commit": "ba8da980d145b5f7d8e967c133b905c8a0d7dfea"
+          },
+          "engines": {}
+        },
+        {
+          "version": "0.6.0",
+          "publishTimestamp": 1795930755,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/qwert702/dsh-token-viewer",
+            "commit": "c8cce1cba1eca390c107bb784e2f79a17aaa16b8"
+          },
+          "engines": {}
+        }
+      ]
+    }
+  ]
+}
