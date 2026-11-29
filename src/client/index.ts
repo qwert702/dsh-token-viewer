@@ -1,46 +1,30 @@
 /**
- * Token consumption surface plugin, browser half. Six entries, one surface:
+ * Token consumption bundle, browser half. The root plugin is only a composer:
+ * it registers the shared `tokenViewer` dictionary and mounts the five surface
+ * plugins, each of which owns its slot registrations and can be mounted on its
+ * own (they are exported below):
  *
- *  - `sidebar.panellist` — the Token row of the sidebar's global panel list
- *    (the glyph only; the sidebar owns the button and resolves the label).
- *  - `main` (key `token`) — the Token panel page that row selects: balance,
- *    aggregate consumption, the drawer entry, and the per-conversation list.
- *  - `sidebar.footer.action` — the compact balance chip beside Settings.
- *  - `conversation.input.dock` — the live strip above the composer for the
- *    current Session.
- *  - `shell.overlay` — the CC Switch-style usage-statistics drawer, plus the
- *    bottom-right whale-maid pet showing the active pricing tier.
+ *  - `panelPlugin`       — the sidebar Token row + the keyed `main` dashboard.
+ *  - `balanceChipPlugin` — the compact balance action in the sidebar foot.
+ *  - `dockPlugin`        — the live usage strip above the composer.
+ *  - `drawerPlugin`      — the CC Switch-style statistics drawer.
+ *  - `petPlugin`         — the bottom-right pricing-tier whale-maid.
  *
  * Every surface reads host-computed values: the Session surfaces read the
- * `tokenUsage` / `contextPressure` / `contextBreakdown` projections, and the
- * panel reads the per-Session projections the runtime already publishes on the
- * session-list rows. The only wire this plugin owns is the balance fetch,
- * through the host route — the browser never sees the API key.
- *
- * 0.1.6 note: the sidebar's `sidebar.workspaces.header` hole this plugin used
- * to fork no longer exists, and `dsh.client.inject` edges are prefetch
- * metadata rather than apply ordering, so every registration goes through
- * `slots.inject(...)` and waits for the owning entry to declare its hole.
+ * `tokenUsage` / `contextPressure` / `contextBreakdown` projections, the panel
+ * and drawer read the per-Session `usageLog` / `modelUsage` projections, and
+ * the balance is the only wire this bundle owns (through the host route).
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-// Type-only: pulls ui-layout's SlotMap merge (main, shell.overlay).
-import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-// Type-only: pulls ui-sidebar's SlotMap merge (sidebar.panellist,
-// sidebar.footer.action).
-import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-// Type-only: pulls ui-conversation's SlotMap merge (conversation.input.dock).
-import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type { SessionId } from './types.ts'
-import { SidebarTokenPanel, type SidebarTokenPanelInjected } from './SidebarTokenPanel.tsx'
-import { TokenPanelIcon } from './TokenPanelIcon.tsx'
-import { BalanceChip } from './BalanceChip.tsx'
-import { TokenDock } from './TokenDock.tsx'
-import { TokenDetailPanel, type TokenDetailPanelInjected } from './TokenDetailPanel.tsx'
-import { TokenPet } from './TokenPet.tsx'
 import { en, zh, type TokenKey } from './locales.ts'
+import { TOKEN_VIEWER_NS } from './namespace.ts'
+import { panelPlugin } from './plugins/panel.tsx'
+import { balanceChipPlugin } from './plugins/balance-chip.tsx'
+import { dockPlugin } from './plugins/dock.tsx'
+import { drawerPlugin } from './plugins/drawer.tsx'
+import { petPlugin } from './plugins/pet.tsx'
 
 export type { SidebarTokenPanelProps, SidebarTokenPanelInjected } from './SidebarTokenPanel.tsx'
 export type { TokenPanelIconProps } from './TokenPanelIcon.tsx'
@@ -49,6 +33,8 @@ export type { TokenDetailPanelProps, TokenDetailPanelInjected } from './TokenDet
 export type { TokenDockProps } from './TokenDock.tsx'
 export type { TokenPetProps } from './TokenPet.tsx'
 export type { TokenKey } from './locales.ts'
+export { panelPlugin, balanceChipPlugin, dockPlugin, drawerPlugin, petPlugin }
+export { TOKEN_VIEWER_NS }
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -57,76 +43,23 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-/** Dictionary namespace owned by this plugin. */
-const NS = 'tokenViewer'
-
-/**
- * Identity shared by the sidebar panel row and the `main` page it opens. The
- * sidebar addresses the panel by this id, so it must be unique among the
- * deployment's global panels (`conversation` is the reserved one).
- */
-const PANEL_ID = 'token' as MainPanelId
-
-/** Required services: the slot registry and the dictionary namespace. */
+/** Required services for the composer: the child plugins declare their own. */
 export const inject = ['slots', 'locale']
 
 /**
- * Client plugin body: seat the Token panel and its sidebar row, the balance
- * chip in the sidebar foot, the live dock strip, and the usage drawer.
+ * Every surface plugin mounted by the bundle, in registration order. Remove
+ * an entry to drop that surface; the remaining plugins keep working because
+ * each owns its own slot registrations and dictionary binding.
+ */
+export const SURFACE_PLUGINS = [panelPlugin, balanceChipPlugin, dockPlugin, drawerPlugin, petPlugin] as const
+
+/**
+ * Client plugin body: register the shared dictionary, then mount each surface
+ * plugin. Each child owns its slots and is disposed with this context, so a
+ * removed surface never leaves a stale registration behind.
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-token-viewer: dictionaries')
-  const t = ctx.locale.bind(NS)
-
-  const openSession = (sessionId: SessionId): void => {
-    const navigation = ctx.get('uiWorkspace') as { openSession?: (id: SessionId) => void } | undefined
-    navigation?.openSession?.(sessionId)
-  }
-  const injected = (): SidebarTokenPanelInjected & TokenDetailPanelInjected => ({ openSession })
-
-  ctx.slots.inject('main', () => ctx.slots.register({
-    name: 'main',
-    key: PANEL_ID,
-    locale: NS,
-    inject: injected,
-  }, SidebarTokenPanel))
-
-  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-    name: 'sidebar.panellist',
-    id: PANEL_ID,
-    order: 30,
-    label: () => t('panel'),
-    locale: NS,
-  }, TokenPanelIcon))
-
-  ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-    name: 'sidebar.footer.action',
-    id: 'token-viewer-balance',
-    order: 10,
-    label: () => t('balance'),
-    locale: NS,
-  }, BalanceChip))
-
-  ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
-    name: 'conversation.input.dock',
-    id: 'token-viewer',
-    order: 20,
-    locale: NS,
-  }, TokenDock))
-
-  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-    name: 'shell.overlay',
-    id: 'token-viewer-detail',
-    order: 10,
-    locale: NS,
-    inject: injected,
-  }, TokenDetailPanel))
-
-  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-    name: 'shell.overlay',
-    id: 'token-viewer-pet',
-    order: 20,
-    locale: NS,
-  }, TokenPet))
+  ctx.effect(() => ctx.locale.register(TOKEN_VIEWER_NS, { zh, en }), 'dsh-token-viewer: dictionaries')
+  for (const plugin of SURFACE_PLUGINS) ctx.plugin(plugin)
 }

@@ -41,6 +41,13 @@ function makeCtx(): Recording & {
   const recording: Recording = { injections: [], registrations: [], dictionaries: [] }
   const ctx = {
     effect: (factory: () => unknown) => { factory(); return () => undefined },
+    // Child surface plugins are mounted through ctx.plugin(); the stub applies
+    // them synchronously against the same recording context.
+    plugin: (definition: { apply?: (scope: unknown) => void } | ((scope: unknown) => void)) => {
+      const child = typeof definition === 'function' ? definition : definition.apply
+      child?.(ctx)
+      return () => undefined
+    },
     get: () => undefined,
     locale: {
       register: (namespace: string) => { recording.dictionaries.push(namespace) },

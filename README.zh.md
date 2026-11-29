@@ -8,7 +8,7 @@ DeepSeek Harness 网页端 **CC Switch 风格 Token 消耗统计**插件。纯�
 > ```
 > 重启 harness、刷新网页后，点击侧边栏面板列表里的 **Token** 图标；账号余额同时以 chip 形式显示在侧边栏底部。
 
-适配官方 **0.2.0-rc.2**（并兼容 0.1.6+——slot 名、投影 API 与服务契约在这些版本间均未变化；**v0.3.0** 起改用 loader 注入的插件 `Config` 导出作为配置通道，取代已移除的 `settings.register`）。早期版本会禁用官方 `ui-sidebar` 插件、fork 它的 `sidebar.workspaces.header` 插槽；该插槽在 0.1.6 已移除，因此 **v0.2.1 起不再覆盖任何官方插件**，改为注册进原生插槽。跑旧版 harness 请锁 v0.2.0。**v0.4.2** 在 0.2.0-rc.2 依赖树上重跑验证：`node test/smoke.cjs` 与 48 条组件测试（vitest，5 个 spec）全绿，`node scripts/build-client.mjs` 重建产物与 `lib/` 完全一致。**v0.5.0** 把主面板改成满高仪表盘，并修复「全部」范围的分桶、抽屉关闭时的后台重算、旧会话兜底与时间范围过期问题。
+适配官方 **0.2.0-rc.2**（并兼容 0.1.6+——slot 名、投影 API 与服务契约在这些版本间均未变化；**v0.3.0** 起改用 loader 注入的插件 `Config` 导出作为配置通道，取代已移除的 `settings.register`）。早期版本会禁用官方 `ui-sidebar` 插件、fork 它的 `sidebar.workspaces.header` 插槽；该插槽在 0.1.6 已移除，因此 **v0.2.1 起不再覆盖任何官方插件**，改为注册进原生插槽。跑旧版 harness 请锁 v0.2.0。**v0.4.2** 在 0.2.0-rc.2 依赖树上重跑验证：`node test/smoke.cjs` 与 48 条组件测试（vitest，5 个 spec）全绿，`node scripts/build-client.mjs` 重建产物与 `lib/` 完全一致。**v0.5.0** 把主面板改成满高仪表盘，并修复「全部」范围的分桶、抽屉关闭时的后台重算、旧会话兜底与时间范围过期问题。**v0.5.1** 把六个插槽拆成五个独立的表面子插件（`src/client/plugins/`），由根插件组合挂载，也可单独 import 使用。
 
 ## 功能
 
@@ -49,7 +49,7 @@ DeepSeek Harness 网页端 **CC Switch 风格 Token 消耗统计**插件。纯�
 ## 仓库结构
 
 - `src/index.ts` — host 半区源码（余额 + 定价路由，`modelUsage` / `usageLog` 会话投影，均带 `wire` 视图供浏览器读取）。**`src` 是唯一真源。**
-- `src/client/**` — 浏览器半区源码：上述五个插槽入口、组件与 CSS Modules。
+- `src/client/**` — 浏览器半区源码：上述六个插槽入口、组件与 CSS Modules。`src/client/plugins/` 下是五个独立表面插件（`panel` / `balance-chip` / `dock` / `drawer` / `pet`），每个都有自己的 `name`、`inject` 和 `apply`，由 `src/client/index.ts` 作为组合根挂载，并可从入口单独 import 挂载。
 - `lib/index.js`、`lib/client.js` — harness 实际加载的构建产物。刻意入库，使 `dsh plugin add` 无需构建步骤即可用。
 - `scripts/build-client.mjs` — `node scripts/build-client.mjs`：用 esbuild 构建两个半区（`src/index.ts` → `lib/index.js`，`src/client/index.ts` → `lib/client.js`）。`react` 与 harness 其余静态浏览器模块保持 external；`.module.css` 经内置的小型 CSS Modules 插件处理：作用域化类名，并在物化时注入 `<style data-plugin data-plugin-css>`。
 - `test/smoke.cjs` — `node test/smoke.cjs`：免 harness 冒烟测试。在 `vm` 沙箱里 stub `window.__ModuleLoader__`，对录制式插槽注册表跑 `apply()`，用 stub kit 渲染每个组件，并真实 import host 半区。

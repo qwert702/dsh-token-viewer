@@ -155,6 +155,11 @@ function checkBrowserHalf() {
   const ctx = {
     effect: (factory) => { factory(); return () => undefined },
     inject: (names, factory) => { factory(ctx); return () => undefined },
+    plugin: (definition) => {
+      const child = typeof definition === 'function' ? definition : definition.apply
+      child(ctx)
+      return () => undefined
+    },
     get: () => undefined,
     locale: {
       register: (namespace) => { dictionaryNamespaces.push(namespace) },
