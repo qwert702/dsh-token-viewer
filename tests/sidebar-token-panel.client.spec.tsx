@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /**
- * SidebarTokenPanel + BalanceRow + PerSessionList: the card above the
- * workspaces region — the balance row (fetched through the host proxy), the
- * aggregate consumption line, and the expandable per-conversation list with
- * open-on-click. Derive helpers are covered directly for the sort/filter and
- * currency branches.
+ * SidebarTokenPanel + BalanceRow: the full-height Token dashboard reached
+ * from the sidebar's panel row — the balance row (fetched through the host
+ * proxy), the cumulative hero cards, the seven-day trend and composition
+ * cards, the per-conversation table with open-on-click, and the empty state.
+ * Derive helpers are covered directly for the sort/filter and currency
+ * branches.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +13,6 @@ import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '../src/client/types.ts'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import { BalanceRow } from '../src/client/BalanceRow.tsx'
-import { PerSessionList } from '../src/client/PerSessionList.tsx'
 import { SidebarTokenPanel } from '../src/client/SidebarTokenPanel.tsx'
 import { currencySymbol, derivePerSession, formatMoney } from '../src/client/derive.ts'
 import { tokenDetailStore } from '../src/client/token-detail-store.ts'
@@ -108,34 +108,8 @@ describe('BalanceRow', () => {
   })
 })
 
-describe('PerSessionList', () => {
-  const rows = [
-    { id: sid('a'), title: '会话A', input: 12500, output: 3450, cacheRead: 11000, total: 15950, cost: 0.1, updatedAt: 1 },
-    { id: sid('b'), title: '会话B', input: 2900, output: 500, cacheRead: 2000, total: 3400, cost: 0.02, updatedAt: 1 },
-  ]
-
-  it('renders nothing for an empty list', () => {
-    const view = render(<PerSessionList rows={[]} open onToggle={() => {}} t={t} />)
-    expect(view.container.firstChild).toBeNull()
-  })
-
-  it('toggles the per-session rows and opens a session on row click', () => {
-    const onToggle = vi.fn()
-    const onOpen = vi.fn()
-    render(<PerSessionList rows={rows} open={false} onToggle={onToggle} onOpen={onOpen} t={t} />)
-    fireEvent.click(screen.getByRole('button', { name: /按会话查看/ }))
-    expect(onToggle).toHaveBeenCalledOnce()
-    cleanup()
-
-    render(<PerSessionList rows={rows} open onToggle={onToggle} onOpen={onOpen} t={t} />)
-    fireEvent.click(screen.getByRole('button', { name: /会话A/ }))
-    expect(onOpen).toHaveBeenCalledWith(sid('a'))
-    expect(screen.getByText(/↑12.5K/)).toBeTruthy()
-  })
-})
-
 describe('SidebarTokenPanel', () => {
-  it('aggregates usage and renders the per-session toggle while balance loads', () => {
+  it('renders the full dashboard: hero figures, trend, composition, and sessions', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Promise(() => {}))) // balance stays loading
     const props = panelProps({
       a: makeSummary('a', { uncached: 1200, output: 3450, cacheRead: 11000, cacheWrite: 300 }),
@@ -143,10 +117,17 @@ describe('SidebarTokenPanel', () => {
       c: makeSummary('c', undefined),
     })
     const view = render(<SidebarTokenPanel {...props} />)
-    expect(view.getByText('15.4K')).toBeTruthy()
-    expect(view.getByText('4K')).toBeTruthy()
-    expect(view.getByRole('button', { name: /按会话查看/ })).toBeTruthy()
-    expect(view.queryByText(/¥/)).toBeNull()
+    const page = view.container.querySelector('[data-token-viewer-panel]')
+    expect(page).toBeTruthy()
+    // Cumulative real total is 15.4K input + 3.95K output = 19.35K.
+    expect(view.getByText('19.4K')).toBeTruthy()
+    expect(view.getAllByText('13K').length).toBeGreaterThan(0) // cache read bucket
+    expect(view.getAllByText('4K').length).toBeGreaterThan(0) // output bucket
+    expect(view.getByText('今日消耗')).toBeTruthy()
+    expect(view.getByText('近 7 天趋势')).toBeTruthy()
+    expect(view.getByText('用量构成')).toBeTruthy()
+    expect(view.getByText('会话明细')).toBeTruthy()
+    expect(view.getByText('会话A')).toBeTruthy()
   })
 
   it('renders the resolved balance once the host proxy answers', async () => {
@@ -158,14 +139,13 @@ describe('SidebarTokenPanel', () => {
     await waitFor(() => expect(screen.getByText('¥170.37')).toBeTruthy())
   })
 
-  it('opens a session from the per-conversation list', async () => {
+  it('opens a session from the conversation table', async () => {
     stubBalanceOk()
     const props = panelProps({
       a: makeSummary('a', { uncached: 1200, output: 3450, cacheRead: 11000, cacheWrite: 300 }),
     })
     render(<SidebarTokenPanel {...props} />)
     await waitFor(() => expect(screen.getByText('¥170.37')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: /按会话查看/ }))
     fireEvent.click(screen.getByRole('button', { name: /会话A/ }))
     expect(props.openSession).toHaveBeenCalledWith(sid('a'))
   })
@@ -186,6 +166,7 @@ describe('SidebarTokenPanel', () => {
     const noUsage = panelProps({ a: makeSummary('a', undefined) })
     render(<SidebarTokenPanel {...noUsage} />)
     await waitFor(() => expect(screen.getByText('暂无数据')).toBeTruthy())
-    expect(screen.queryByRole('button', { name: /按会话查看/ })).toBeNull()
+    expect(screen.getByText('开始对话后，这里会显示 token 用量与成本')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /用量详情/ })).toBeNull()
   })
 })

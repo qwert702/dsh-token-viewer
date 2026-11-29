@@ -89,9 +89,12 @@ function liveById(): Record<string, SessionSummary | undefined> {
 }
 
 describe('TokenDetailPanel', () => {
-  it('renders nothing while closed', () => {
-    const view = render(<TokenDetailPanel {...panelProps({ open: false })} />)
+  it('renders nothing while closed and does not read the session list', () => {
+    const props = panelProps({ open: false })
+    const readSessions = vi.fn(props.useSessions)
+    const view = render(<TokenDetailPanel {...props} useSessions={readSessions} />)
     expect(view.container.firstChild).toBeNull()
+    expect(readSessions).not.toHaveBeenCalled()
   })
 
   it('shows the CC Switch hero, trend, and the three tabs when open', () => {
@@ -218,6 +221,39 @@ describe('CC Switch statistics helpers', () => {
     const synthesized = collectRequestRecords(legacy, 'all', NOW)
     expect(synthesized).toHaveLength(1)
     expect(synthesized[0]).toMatchObject({ sessionId: sid('c'), model: 'deepseek-v4-pro', t: NOW - 1000, i: 100, o: 200, r: 10, w: 5 })
+  })
+
+  it('collectRequestRecords keeps unlogged sessions alongside logged ones', () => {
+    const mixed: Record<string, SessionSummary | undefined> = {
+      a: makeSummary('a', [entryA1]),
+      legacy: {
+        id: sid('legacy'),
+        displayTitle: '会话LEGACY',
+        updatedAt: NOW - 5000,
+        projectionValues: {
+          tokenUsage: { uncachedInputTokens: 100, outputTokens: 200, cacheReadTokens: 10, cacheWriteTokens: 5 },
+          modelUsage: { byModel: { 'deepseek-v4-pro': { uncachedInputTokens: 100, outputTokens: 200, cacheReadTokens: 10, cacheWriteTokens: 5, requests: 1 } } },
+        },
+      } as SessionSummary,
+    }
+    const records = collectRequestRecords(mixed, 'all', NOW)
+    expect(records.filter((record) => record.sessionId === sid('a'))).toHaveLength(1)
+    expect(records.filter((record) => record.sessionId === sid('legacy'))).toHaveLength(1)
+  })
+
+  it('usageTrend for all anchors at the earliest record and keeps the bucket count bounded', () => {
+    const longTail: Record<string, SessionSummary | undefined> = {
+      a: makeSummary('a', [
+        { t: MIDNIGHT - 400 * DAY + HOUR, m: 'deepseek-v4-flash', i: 10, o: 5, r: 0, w: 0 },
+        { t: MIDNIGHT + HOUR, m: 'deepseek-v4-flash', i: 7, o: 3, r: 0, w: 0 },
+      ]),
+    }
+    const buckets = usageTrend(collectRequestRecords(longTail, 'all', NOW), 'all', NOW)
+    expect(buckets.length).toBeGreaterThan(1)
+    expect(buckets.length).toBeLessThanOrEqual(400)
+    expect(buckets[0].t).toBeLessThan(MIDNIGHT - 400 * DAY + DAY)
+    // No 20k-day run from 1970: the first bucket sits at the first record's month.
+    expect(new Date(buckets[0].t).getFullYear()).toBe(new Date(MIDNIGHT - 400 * DAY).getFullYear())
   })
 
   it('usageSummary folds realTotal and the cache hit rate over the cacheable input', () => {

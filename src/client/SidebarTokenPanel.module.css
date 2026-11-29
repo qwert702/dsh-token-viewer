@@ -1,73 +1,421 @@
-/* The Token panel page: a full-width `main` panel, so it centres its content
-   in a readable column instead of the old margin-hugging sidebar card. */
+/* The Token panel page: a full-height `main` dashboard.
+   The slot hands its entry the whole centre column (`.mainPanel` is a column
+   flex box), so the page must claim that height itself and scroll only its
+   body — otherwise it collapses to its content height and floats at the top
+   of the column. The official plugin-manager page follows the same skeleton. */
 
 .page {
   box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px clamp(20px, 4vw, 48px) 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.headMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.subtitle {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.headActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.detailButton {
+  cursor: pointer;
+  border: none;
+  background: 0 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-business-primary);
+  white-space: nowrap;
+}
+
+.detailButton:hover {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 16px clamp(20px, 4vw, 48px) 40px;
+}
+
+.content {
+  flex: 1;
   width: 100%;
-  max-width: 720px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 18px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* --- hero: cumulative + today + week + cache hit --- */
+
+.heroGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.statCard {
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.statLabel {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.statValue {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.statHint {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.statProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.statProgressTrack {
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-3);
+}
+
+.statProgressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+/* --- trend + composition --- */
+
+.splitGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.card {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.cardHint {
+  margin-left: auto;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.trend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trendPlot {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 116px;
+}
+
+.trendSlot {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.trendBar {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(
+    180deg,
+    var(--dsw-alias-state-business-primary),
+    color-mix(in srgb, var(--dsw-alias-state-business-primary) 30%, transparent)
+  );
+}
+
+.trendBar[data-empty] {
+  background: var(--dsw-alias-bg-layer-3);
+}
+
+.trendLabels {
+  display: flex;
+  gap: 6px;
+}
+
+.trendLabel {
+  flex: 1;
+  text-align: center;
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.buckets {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.titleRow {
-  flex: none;
+.bucketRow {
+  display: grid;
+  grid-template-columns: 62px minmax(56px, auto) minmax(0, 1fr) 34px;
   align-items: center;
-  gap: 10px;
-  display: flex;
-  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
 }
 
-.title {
-  color: var(--dsw-alias-label-primary);
+.bucketLabel {
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+
+.bucketValue {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bucketTrack {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-3);
+}
+
+.bucketFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.bucketShare {
+  text-align: right;
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- session table --- */
+
+.table {
+  display: flex;
+  flex-direction: column;
+}
+
+.tableHead,
+.tableRow {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.6fr) 104px 72px 72px 88px 72px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px;
+}
+
+.tableHead {
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.tableRow {
+  box-sizing: border-box;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: 0 0;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tableRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.colTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.colTime {
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.colNum {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.colShare {
+  display: flex;
+  align-items: center;
+}
+
+.shareTrack {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-3);
+}
+
+.shareFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--dsw-alias-brand-primary);
+}
+
+/* --- empty state --- */
+
+.empty {
+  flex: 1;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.emptyIcon {
+  width: 48px;
+  height: 48px;
+  opacity: 0.65;
+}
+
+.emptyTitle {
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
-}
-
-.line {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 14px;
-  display: flex;
-}
-
-.seg {
-  color: var(--dsw-alias-label-caption);
-  font-size: 12px;
-  line-height: 18px;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.seg strong {
   color: var(--dsw-alias-label-secondary);
-  font-weight: 600;
 }
 
-.empty {
-  color: var(--dsw-alias-label-tertiary);
+.emptyHint {
   font-size: 12px;
   line-height: 18px;
 }
 
-.detailButton {
-  align-self: flex-start;
-  color: var(--dsw-alias-state-business-primary);
-  cursor: pointer;
-  background: 0 0;
-  border: none;
-  gap: 4px;
-  padding: 0;
-  font-size: 12px;
-  line-height: 18px;
-  display: inline-flex;
+@media (max-width: 900px) {
+  .heroGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .splitGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.detailButton:hover {
-  color: var(--dsw-alias-label-secondary);
+@media (max-width: 720px) {
+  .tableHead,
+  .tableRow {
+    grid-template-columns: minmax(120px, 1.6fr) 72px 72px 84px;
+  }
+
+  .colTime,
+  .colShare {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .heroGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

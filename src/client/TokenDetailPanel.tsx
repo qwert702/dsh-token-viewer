@@ -13,7 +13,7 @@
  * starting at the local midnight of (N − 1) days back, and everything.
  * Registered into shell.overlay, renders nothing while closed.
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from './types.ts'
 // Type-only: pulls ui-layout's SlotMap merge (the shell.overlay entry).
@@ -25,10 +25,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 // Type-only: pulls the token-meter SessionProjectionMap merge.
 import type {} from '@deepseek-ai/dsh-token-meter/client'
 import {
-  collectRequestRecords, formatCostExact, formatTokensShort, modelStats, projectStats,
+  formatCostExact, formatTokensShort, modelStats, projectStats,
   requestLogRows, resolveUsageRange, usageSummary, usageTrend, type UsageRange,
 } from './derive.ts'
-import { usePricingTable } from './balance.ts'
+import { useNow, useUsageRecords } from './usage.ts'
 import { requireKit } from './kit.ts'
 import { tokenDetailStore, useTokenDetailOpen } from './token-detail-store.ts'
 import css from './TokenDetailPanel.module.css'
@@ -149,35 +149,48 @@ function MiniStat({ label, value, accent }: { label: string; value: string; acce
  */
 export function TokenDetailPanel(props: TokenDetailPanelProps) {
   if (!requireKit('TokenDetailPanel', props, ['useSessions', 'useWorkspaces'])) return null
-  return <TokenDetailBody {...props} />
+  return <TokenDetailGate {...props} />
+}
+
+/**
+ * Mount gate: the drawer stays unmounted while closed, so its record fold and
+ * trend never run in the background on every session update. Only the open
+ * flag is subscribed here; every heavier hook lives in the body below.
+ * @param props - root kit, session-open verb, locale.
+ * @returns the drawer, or nothing while closed.
+ */
+function TokenDetailGate(props: TokenDetailPanelProps) {
+  const open = useTokenDetailOpen()
+  return open ? <TokenDetailBody {...props} /> : null
 }
 
 /**
  * Render the right-side statistics drawer.
  * @param props - root kit, session-open verb, locale.
- * @returns the drawer, or nothing while closed.
+ * @returns the drawer.
  */
 function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDetailPanelProps) {
-  const open = useTokenDetailOpen()
   const byId = useSessions((state) => state.byId)
   const workspaceItems = useWorkspaces((state) => state.items)
-  // Installs the host pricing route's rows as the active billing table; the
-  // records memo re-folds when the rows land so costs reprice in place.
-  const pricingRows = usePricingTable()
   const [range, setRange] = useState<UsageRange>('today')
   const [tab, setTab] = useState<Tab>('logs')
-  const now = useMemo(() => Date.now(), [range, byId])
-  const records = useMemo(
-    () => collectRequestRecords(byId, range, now),
-    [byId, range, now, pricingRows],
-  )
+  // A live clock keeps "today" and the trend bounds honest while the drawer
+  // stays open across midnight; the fold re-runs once a minute at most.
+  const now = useNow()
+  const records = useUsageRecords(byId, range, now)
   const summary = useMemo(() => usageSummary(records), [records])
   const trend = useMemo(() => usageTrend(records, range, now), [records, range, now])
   const models = useMemo(() => modelStats(records), [records])
   const projects = useMemo(() => projectStats(workspaceItems, records), [workspaceItems, records])
   const logs = useMemo(() => requestLogRows(records), [records])
   const isZh = t('today') === '当天'
-  if (!open) return null
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') tokenDetailStore.setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('keydown', onKey) }
+  }, [])
   const close = () => { tokenDetailStore.setOpen(false) }
   const ranges: UsageRange[] = ['today', '7d', '14d', '30d', 'all']
   const rangeLabelOf = (r: UsageRange): string => t(r === 'all' ? 'all' : r === 'today' ? 'today' : r === '7d' ? 'last7d' : r === '14d' ? 'last14d' : 'last30d')
@@ -187,7 +200,7 @@ function TokenDetailBody({ useSessions, useWorkspaces, t, openSession }: TokenDe
   const resolved = resolveUsageRange(range, now)
   return (
     <div className={css.backdrop} onClick={close} data-token-detail>
-      <div className={css.panel} role="dialog" aria-label={t('title')} onClick={(e) => { e.stopPropagation() }}>
+      <div className={css.panel} role="dialog" aria-modal="true" aria-label={t('title')} onClick={(e) => { e.stopPropagation() }}>
         <div className={css.header}>
           <div className={css.headerTitle}>{t('title')}</div>
           <button type="button" className={css.close} onClick={close} aria-label={t('close')}>✕</button>

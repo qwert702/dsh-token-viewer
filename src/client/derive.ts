@@ -189,6 +189,21 @@ export function derivePerSession(byId: Readonly<Record<SessionId, SessionSummary
     const input = usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
     const output = usage.outputTokens
     if (input <= 0 && output <= 0) continue
+    // Prefer the per-model buckets: each model bills under its own active
+    // list price at the session's last activity, instead of every session
+    // flattening to the Flash off-peak row. Sessions without modelUsage keep
+    // the flat fallback.
+    let cost = estimateCost(usage)
+    const byModel = summary.projectionValues?.modelUsage?.byModel
+    if (byModel !== undefined) {
+      let summed = 0
+      let priced = false
+      for (const [model, buckets] of Object.entries(byModel)) {
+        summed += estimateRequestCost(buckets, model, summary.updatedAt)
+        priced = true
+      }
+      if (priced) cost = summed
+    }
     rows.push({
       id: summary.id,
       title: summary.displayTitle,
@@ -196,7 +211,7 @@ export function derivePerSession(byId: Readonly<Record<SessionId, SessionSummary
       output,
       cacheRead: usage.cacheReadTokens,
       total: input + output,
-      cost: estimateCost(usage),
+      cost,
       updatedAt: summary.updatedAt,
     })
   }
@@ -417,6 +432,16 @@ export interface ResolvedUsageRange {
 }
 
 /**
+ * Local midnight of the day containing `ms`.
+ * @param ms - any epoch-ms instant.
+ * @returns the containing day's local 00:00 in epoch ms.
+ */
+export function startOfLocalDay(ms: number): number {
+  const d = new Date(ms)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
+
+/**
  * Resolve a preset to concrete bounds, exactly as CC Switch does: `today`
  * spans local midnight to now, the N-day presets start at the local midnight
  * of (N − 1) days back (so `7d` is seven calendar days including today), and
@@ -426,24 +451,20 @@ export interface ResolvedUsageRange {
  * @returns inclusive start (0 for all) and exclusive end in epoch ms.
  */
 export function resolveUsageRange(range: UsageRange, nowMs: number = Date.now()): ResolvedUsageRange {
-  const midnight = (ms: number): number => {
-    const d = new Date(ms)
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  }
-  if (range === 'today') return { startDate: midnight(nowMs), endDate: nowMs }
+  if (range === 'today') return { startDate: startOfLocalDay(nowMs), endDate: nowMs }
   if (range !== 'all') {
     const days = range === '7d' ? 7 : range === '14d' ? 14 : 30
-    return { startDate: midnight(nowMs - (days - 1) * DAY_MS), endDate: nowMs }
+    return { startDate: startOfLocalDay(nowMs - (days - 1) * DAY_MS), endDate: nowMs }
   }
   return { startDate: 0, endDate: nowMs }
 }
 
 /**
- * Collect every session's per-request records within the range. Sessions from
- * before this plugin's usageLog projection (no entries anywhere) fall back to
- * one synthesized record per session at its last activity, modeled from the
- * cumulative tokenUsage and the session's modelUsage model — the numbers stay
- * approximate only for that legacy tail.
+ * Collect every session's per-request records within the range. A Session
+ * without usageLog entries falls back to one synthesized record at its last
+ * activity, modeled from its cumulative tokenUsage and its modelUsage model —
+ * the numbers stay approximate only for that legacy tail. The fallback is
+ * judged per Session, so a logged Session never hides an unlogged one.
  * @param byId - SessionListState.byId snapshot.
  * @param range - selected preset.
  * @param nowMs - clock the range resolves against.
@@ -478,16 +499,19 @@ export function collectRequestRecords(
       ),
     })
   }
-  const logged = summaries.some((summary) => (summary.projectionValues?.usageLog?.entries?.length ?? 0) > 0)
-  if (logged) {
-    for (const summary of summaries) {
-      for (const entry of summary.projectionValues?.usageLog?.entries ?? []) {
+  for (const summary of summaries) {
+    const entries = summary.projectionValues?.usageLog?.entries ?? []
+    if (entries.length > 0) {
+      for (const entry of entries) {
         if (inRange(entry.t)) push(summary, entry)
       }
+      continue
     }
-    return records
-  }
-  for (const summary of summaries) {
+    // Per-session legacy tail: a Session without a usageLog (opened before the
+    // projection existed, or never materialized) falls back to one synthesized
+    // record at its last activity, modeled from its cumulative tokenUsage and
+    // its single modelUsage model. Judged per Session, so one logged Session
+    // no longer hides every unlogged one.
     const usage = summary.projectionValues?.tokenUsage
     if (usage === undefined || usage === null) continue
     if (usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens <= 0) continue
@@ -570,10 +594,61 @@ export interface TrendBucket {
   total: number
 }
 
+/** One bucket plan: fixed-width buckets or calendar-month buckets. */
+interface TrendPlan {
+  /** Bucket width in ms; ignored when `monthly` is true. */
+  ms: number
+  /** Whether buckets step by calendar month instead of a fixed width. */
+  monthly: boolean
+  /** `HH:00`, `M/D`, or `YYYY/M` depending on the chosen granularity. */
+  label: (d: Date) => string
+}
+
+/** Upper bound on materialized buckets, so an "all" range stays renderable. */
+const MAX_TREND_BUCKETS = 400
+
 /**
- * CC Switch usage trend: requests bucketed by their own commit time — hourly
- * when the range spans one day, daily otherwise — with every bucket in the
- * range materialized, empty ones zero-filled, so gaps show as real gaps.
+ * Pick the bucket granularity from the range's span: hours for a day or two,
+ * days for short lookbacks, weeks for a few months, calendar months beyond.
+ * This is what keeps the `all` preset from materializing one bucket per day
+ * since 1970 (about 20k SVG nodes).
+ * @param from - inclusive range start.
+ * @param to - inclusive range end.
+ * @returns the plan for this span.
+ */
+function trendPlanFor(from: number, to: number): TrendPlan {
+  const span = Math.max(1, to - from)
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  if (span <= 2 * DAY_MS) return { ms: 60 * 60 * 1000, monthly: false, label: (d) => `${pad(d.getHours())}:00` }
+  if (span <= 45 * DAY_MS) return { ms: DAY_MS, monthly: false, label: (d) => `${d.getMonth() + 1}/${d.getDate()}` }
+  if (span <= 400 * DAY_MS) return { ms: 7 * DAY_MS, monthly: false, label: (d) => `${d.getMonth() + 1}/${d.getDate()}` }
+  return { ms: 0, monthly: true, label: (d) => `${d.getFullYear()}/${d.getMonth() + 1}` }
+}
+
+/**
+ * Index of the bucket containing `t`, given ascending bucket starts. The last
+ * bucket absorbs anything at or past the final start (the range's tail).
+ * @param starts - ascending bucket start timestamps.
+ * @param t - record commit time.
+ * @returns the bucket index.
+ */
+function bucketIndexAt(starts: readonly number[], t: number): number {
+  let lo = 0
+  let hi = starts.length - 1
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi + 1) / 2)
+    if (starts[mid] <= t) lo = mid
+    else hi = mid - 1
+  }
+  return lo
+}
+
+/**
+ * CC Switch usage trend: requests bucketed by their own commit time, with
+ * every bucket in the range materialized and empty ones zero-filled so gaps
+ * show as real gaps. Granularity adapts to the span (hour/day/week/month), so
+ * the `all` preset starts at the earliest record instead of 1970 and never
+ * materializes more than {@link MAX_TREND_BUCKETS} buckets.
  * @param records - per-request records.
  * @param range - selected preset.
  * @param nowMs - clock the range resolves against.
@@ -581,30 +656,42 @@ export interface TrendBucket {
  */
 export function usageTrend(records: readonly RequestRecord[], range: UsageRange, nowMs: number = Date.now()): TrendBucket[] {
   const { startDate, endDate } = resolveUsageRange(range, nowMs)
-  const bucketMs = range === 'today' ? 60 * 60 * 1000 : DAY_MS
-  const bucketCount = range === 'today'
-    ? Math.max(1, Math.ceil((endDate - startDate) / bucketMs))
-    : Math.floor((endDate - startDate) / DAY_MS) + 1
-  const buckets: TrendBucket[] = []
-  for (let index = 0; index < bucketCount; index += 1) {
-    const t = startDate + index * bucketMs
-    const d = new Date(t)
-    buckets.push({
-      t,
-      label: range === 'today' ? `${String(d.getHours()).padStart(2, '0')}:00` : `${d.getMonth() + 1}/${d.getDate()}`,
-      requests: 0,
-      cost: 0,
-      input: 0,
-      output: 0,
-      cacheWrite: 0,
-      cacheRead: 0,
-      total: 0,
-    })
+  // `all` has no meaningful lower bound: anchor it at the earliest record (or
+  // at `endDate` when nothing billed), floored to local midnight.
+  let from = startDate
+  if (range === 'all') {
+    let earliest = endDate
+    for (const record of records) if (record.t < earliest) earliest = record.t
+    from = startOfLocalDay(earliest)
   }
+  const plan = trendPlanFor(from, endDate)
+  const starts: number[] = []
+  if (plan.monthly) {
+    const cursor = new Date(from)
+    cursor.setDate(1)
+    cursor.setHours(0, 0, 0, 0)
+    while (cursor.getTime() <= endDate && starts.length < MAX_TREND_BUCKETS) {
+      starts.push(cursor.getTime())
+      cursor.setMonth(cursor.getMonth() + 1)
+    }
+  } else {
+    for (let t = from; t <= endDate && starts.length < MAX_TREND_BUCKETS; t += plan.ms) starts.push(t)
+  }
+  if (starts.length === 0) starts.push(from)
+  const buckets: TrendBucket[] = starts.map((t) => ({
+    t,
+    label: plan.label(new Date(t)),
+    requests: 0,
+    cost: 0,
+    input: 0,
+    output: 0,
+    cacheWrite: 0,
+    cacheRead: 0,
+    total: 0,
+  }))
   for (const record of records) {
-    if (record.t < startDate || record.t > endDate) continue
-    const index = Math.min(bucketCount - 1, Math.floor((record.t - startDate) / bucketMs))
-    const bucket = buckets[index]
+    if (record.t < from || record.t > endDate) continue
+    const bucket = buckets[bucketIndexAt(starts, record.t)]
     bucket.requests += 1
     bucket.cost += record.cost
     bucket.input += record.i
@@ -762,83 +849,6 @@ export function formatMoney(value: number | string | null | undefined): string {
   return Number.isFinite(n) ? n.toFixed(2) : '—'
 }
 
-/** One per-workspace row in the detail panel's project breakdown. */
-export interface PerWorkspaceRow {
-  id: WorkspaceId
-  /** Human-facing label: workspace title, falling back to its id. */
-  title: string
-  /** Billed input tokens (uncached + cache read + cache write). */
-  input: number
-  output: number
-  /** Number of member sessions that reported usage. */
-  sessions: number
-  /** Estimated cost (CNY) under the default DeepSeek prices. */
-  cost: number
-}
-
-/**
- * Per-workspace rows for the detail panel: one row per workspace whose member
- * sessions reported usage, ordered by total consumption (highest first). Usage
- * sessions that belong to no workspace trail in an `ungrouped` row.
- * @param workspaces - WorkspaceListState.items snapshot (Host order).
- * @param byId - SessionListState.byId snapshot.
- * @param sinceMs - optional lower bound on last activity (0 = all sessions).
- * @returns rows with workspace title and summed billed input/output.
- */
-export function derivePerWorkspace(
-  workspaces: readonly WorkspaceView[],
-  byId: Readonly<Record<SessionId, SessionSummary | undefined>>,
-  sinceMs = 0,
-): PerWorkspaceRow[] {
-  const rows: PerWorkspaceRow[] = []
-  const covered = new Set<SessionId>()
-  for (const workspace of workspaces) {
-    let input = 0
-    let output = 0
-    let sessions = 0
-    let cost = 0
-    for (const id of workspace.sessionIds) {
-      covered.add(id)
-      const summary = byId[id]
-      if (summary === undefined) continue
-      if (sinceMs > 0 && summary.updatedAt < sinceMs) continue
-      const usage = summary.projectionValues?.tokenUsage
-      if (usage === undefined || usage === null) continue
-      input += usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
-      output += usage.outputTokens
-      sessions += 1
-      cost += estimateCost(usage)
-    }
-    if (input <= 0 && output <= 0) continue
-    rows.push({ id: workspace.workspaceId, title: workspace.title || workspace.workspaceId, input, output, sessions, cost })
-  }
-  let ungroupedInput = 0
-  let ungroupedOutput = 0
-  let ungroupedSessions = 0
-  let ungroupedCost = 0
-  for (const key of Object.keys(byId)) {
-    const id = key as SessionId
-    if (covered.has(id)) continue
-    const summary = byId[id]
-    if (summary === undefined) continue
-    if (sinceMs > 0 && summary.updatedAt < sinceMs) continue
-    const usage = summary.projectionValues?.tokenUsage
-    if (usage === undefined || usage === null) continue
-    ungroupedInput += usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
-    ungroupedOutput += usage.outputTokens
-    ungroupedSessions += 1
-    ungroupedCost += estimateCost(usage)
-  }
-  if (ungroupedInput > 0 || ungroupedOutput > 0) {
-    rows.push({ id: UNGROUPED_ID, title: 'ungrouped', input: ungroupedInput, output: ungroupedOutput, sessions: ungroupedSessions, cost: ungroupedCost })
-  }
-  rows.sort((a, b) => (b.input + b.output) - (a.input + a.output))
-  return rows
-}
-
-/** Stable pseudo-id for the ungrouped row in the project breakdown. */
-const UNGROUPED_ID = 'ungrouped' as WorkspaceId
-
 /** Per-model usage buckets folded host-side from the session log. */
 export interface ModelUsageBuckets {
   uncachedInputTokens: number
@@ -859,52 +869,4 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
     /** Per-model consumption folded from assistant usage (host half). */
     modelUsage: ModelUsageProjection
   }
-}
-
-/** One row in the model-statistics table. */
-export interface PerModelRow {
-  model: string
-  /** Number of sessions that reported usage under this model. */
-  sessions: number
-  uncached: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
-  /** Estimated cost (CNY) under the default DeepSeek prices. */
-  cost: number
-  /** Uncached + cache write + output; sorts the table descending. */
-  total: number
-}
-
-/**
- * Aggregate the per-session `modelUsage` projection values into per-model
- * rows, ordered by total consumption (highest first).
- * @param byId - SessionListState.byId snapshot.
- * @param sinceMs - optional lower bound on last activity (0 = all sessions).
- * @returns one row per model that reported usage.
- */
-export function derivePerModel(byId: Readonly<Record<SessionId, SessionSummary | undefined>>, sinceMs = 0): PerModelRow[] {
-  const acc = new Map<string, PerModelRow>()
-  for (const key of Object.keys(byId)) {
-    const summary = byId[key as SessionId]
-    if (summary === undefined) continue
-    if (sinceMs > 0 && summary.updatedAt < sinceMs) continue
-    const usage = summary.projectionValues?.modelUsage
-    if (usage === undefined || usage === null) continue
-    for (const [model, buckets] of Object.entries(usage.byModel)) {
-      const prev = acc.get(model)
-      const next: PerModelRow = prev ?? { model, sessions: 0, uncached: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, total: 0 }
-      next.sessions += 1
-      next.uncached += buckets.uncachedInputTokens
-      next.output += buckets.outputTokens
-      next.cacheRead += buckets.cacheReadTokens
-      next.cacheWrite += buckets.cacheWriteTokens
-      next.cost += estimateCost(buckets)
-      next.total = next.uncached + next.cacheRead + next.cacheWrite + next.output
-      acc.set(model, next)
-    }
-  }
-  const rows = [...acc.values()]
-  rows.sort((a, b) => b.total - a.total)
-  return rows
 }
