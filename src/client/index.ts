@@ -24,14 +24,14 @@ import { panelPlugin } from './plugins/panel.tsx'
 import { balanceChipPlugin } from './plugins/balance-chip.tsx'
 import { dockPlugin } from './plugins/dock.tsx'
 import { drawerPlugin } from './plugins/drawer.tsx'
-import { petPlugin } from './plugins/pet.tsx'
+import { petPlugin } from './plugins/pet/index.tsx'
 
 export type { SidebarTokenPanelProps, SidebarTokenPanelInjected } from './SidebarTokenPanel.tsx'
 export type { TokenPanelIconProps } from './TokenPanelIcon.tsx'
 export type { BalanceChipProps, BalanceChipOwnerProps } from './BalanceChip.tsx'
 export type { TokenDetailPanelProps, TokenDetailPanelInjected } from './TokenDetailPanel.tsx'
 export type { TokenDockProps } from './TokenDock.tsx'
-export type { TokenPetProps } from './TokenPet.tsx'
+export type { TokenPetProps } from './plugins/pet/TokenPet.tsx'
 export type { TokenKey } from './locales.ts'
 export { panelPlugin, balanceChipPlugin, dockPlugin, drawerPlugin, petPlugin }
 export { TOKEN_VIEWER_NS }

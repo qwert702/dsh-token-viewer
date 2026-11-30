@@ -51,6 +51,28 @@
   gap: 14px;
 }
 
+.petToggle {
+  cursor: pointer;
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: 0 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.petToggle[aria-pressed='true'] {
+  color: var(--dsw-alias-label-primary);
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.petToggle:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
 .detailButton {
   cursor: pointer;
   border: none;

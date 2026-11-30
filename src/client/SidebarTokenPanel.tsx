@@ -34,6 +34,7 @@ import {
 } from './derive.ts'
 import { useBudget } from './budget.ts'
 import { useNow, useUsageRecords } from './usage.ts'
+import { setPetEnabled, usePetEnabled } from './plugins/pet/visibility.ts'
 import { tokenDetailStore } from './token-detail-store.ts'
 import css from './SidebarTokenPanel.module.css'
 
@@ -187,6 +188,7 @@ function SidebarTokenBody({ useSessions, t, openSession }: SidebarTokenPanelProp
   const rows = useMemo(() => derivePerSession(byId), [byId])
   const balance = useBalance()
   const budget = useBudget()
+  const petEnabled = usePetEnabled()
   const now = useNow()
   const weekRecords = useUsageRecords(byId, '7d', now)
   const todayStart = startOfLocalDay(now)
@@ -229,6 +231,16 @@ function SidebarTokenBody({ useSessions, t, openSession }: SidebarTokenPanelProp
           </div>
         </div>
         <div className={css.headActions}>
+          <button
+            type="button"
+            className={css.petToggle}
+            aria-pressed={petEnabled}
+            data-pet-toggle
+            title={petEnabled ? t('hidePet') : t('showPet')}
+            onClick={() => { setPetEnabled(!petEnabled) }}
+          >
+            {t('pet')}
+          </button>
           <BalanceRow balance={balance.state} onRefresh={balance.refresh} warnBelow={budget?.balanceWarnBelow} t={t} />
           {hasUsage && (
             <button type="button" className={css.detailButton} onClick={() => { tokenDetailStore.setOpen(true) }}>

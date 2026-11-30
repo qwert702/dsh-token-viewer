@@ -19,8 +19,9 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: pulls ui-layout's SlotMap merge (the shell.overlay entry).
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import whaleMaidSrc from './assets/whale-maid.png'
-import { isPeakHour, pricesForModel } from './derive.ts'
-import { tokenDetailStore, useTokenDetailOpen } from './token-detail-store.ts'
+import { isPeakHour, pricesForModel } from '../../derive.ts'
+import { tokenDetailStore, useTokenDetailOpen } from '../../token-detail-store.ts'
+import { setPetEnabled, usePetEnabled } from './visibility.ts'
 import css from './TokenPet.module.css'
 
 /** Full props of the pet entry: the locale seat only (the pet reads no kit hooks). */
@@ -87,8 +88,9 @@ function useWallClock(): number {
 export function TokenPet(props: TokenPetProps) {
   const { t } = props
   const drawerOpen = useTokenDetailOpen()
+  const enabled = usePetEnabled()
   const now = useWallClock()
-  if (drawerOpen) return null
+  if (drawerOpen || !enabled) return null
   const peak = isPeakHour(now)
   const isZh = t('today') === '当天'
   const price = pricesForModel(TOOLTIP_MODEL, now)
@@ -98,20 +100,31 @@ export function TokenPet(props: TokenPetProps) {
     `${t('input')} ¥${price.inputPerM} · ${t('output')} ¥${price.outputPerM} ${t('petPerM')}`,
   ].join('\n')
   return (
-    <button
-      type="button"
-      className={css.pet}
-      data-token-pet
-      data-pet-state={peak ? 'peak' : 'off-peak'}
-      title={tooltip}
-      aria-label={tooltip.replace('\n', ' ')}
-      onClick={() => { tokenDetailStore.setOpen(true) }}
-    >
-      <img className={css.maid} src={whaleMaidSrc} alt="" draggable={false} />
-      <span className={css.badge} aria-hidden="true">{peak ? '⚡' : '🌙'}</span>
-      {peak
-        ? <span className={css.sweat} aria-hidden="true">💧</span>
-        : <span className={css.zzz} aria-hidden="true">💤</span>}
-    </button>
+    <div className={css.wrap}>
+      <button
+        type="button"
+        className={css.pet}
+        data-token-pet
+        data-pet-state={peak ? 'peak' : 'off-peak'}
+        title={tooltip}
+        aria-label={tooltip.replace('\n', ' ')}
+        onClick={() => { tokenDetailStore.setOpen(true) }}
+      >
+        <img className={css.maid} src={whaleMaidSrc} alt="" draggable={false} />
+        <span className={css.badge} aria-hidden="true">{peak ? '⚡' : '🌙'}</span>
+        {peak
+          ? <span className={css.sweat} aria-hidden="true">💧</span>
+          : <span className={css.zzz} aria-hidden="true">💤</span>}
+      </button>
+      <button
+        type="button"
+        className={css.close}
+        onClick={() => { setPetEnabled(false) }}
+        aria-label={t('hidePet')}
+        title={t('hidePet')}
+      >
+        ×
+      </button>
+    </div>
   )
 }

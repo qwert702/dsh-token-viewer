@@ -2,14 +2,22 @@
    so the pet opts back into pointer events itself and stays below the
    statistics drawer's scrim (which the pet yields to by rendering null). */
 
-.pet {
+.wrap {
   position: fixed;
   right: 18px;
   bottom: 14px;
   z-index: 10;
-  box-sizing: border-box;
   width: 104px;
   height: 130px;
+  pointer-events: none;
+}
+
+.pet {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
   font: inherit;
   cursor: pointer;
   background: 0 0;
@@ -18,6 +26,36 @@
   line-height: 0;
   pointer-events: auto;
   transition: transform 160ms ease;
+}
+
+/* The close affordance sits outside the artwork's bottom-right corner so it
+   does not fight the moon/lightning badge. */
+.close {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  cursor: pointer;
+  pointer-events: auto;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
+}
+
+.close:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .pet:hover {

@@ -11,13 +11,13 @@ DeepSeek Harness 网页端 **CC Switch 风格 Token 消耗统计**插件。纯�
 > 要通过 **Plugins → Discover → Manage index sources** 接收更新，添加索引地址：
 > `https://raw.githubusercontent.com/qwert702/dsh-token-viewer/main/plugin-index.json`
 
-适配官方 **0.2.0-rc.2**（并兼容 0.1.6+——slot 名、投影 API 与服务契约在这些版本间均未变化；**v0.3.0** 起改用 loader 注入的插件 `Config` 导出作为配置通道，取代已移除的 `settings.register`）。早期版本会禁用官方 `ui-sidebar` 插件、fork 它的 `sidebar.workspaces.header` 插槽；该插槽在 0.1.6 已移除，因此 **v0.2.1 起不再覆盖任何官方插件**，改为注册进原生插槽。跑旧版 harness 请锁 v0.2.0。**v0.4.2** 在 0.2.0-rc.2 依赖树上重跑验证：`node test/smoke.cjs` 与 58 条组件测试（vitest，6 个 spec）全绿，`node scripts/build-client.mjs` 重建产物与 `lib/` 完全一致。**v0.5.0** 把主面板改成满高仪表盘，并修复「全部」范围的分桶、抽屉关闭时的后台重算、旧会话兜底与时间范围过期问题。**v0.5.1** 把六个插槽拆成五个独立的表面子插件（`src/client/plugins/`），由根插件组合挂载，也可单独 import 使用。**v0.6.0** 在统计抽屉头部增加当前时间范围的 CSV 导出。**v0.6.1** 增加请求日志搜索/模型筛选，仪表盘今日与近 7 天卡片带「较上期」对比。**v0.6.2** 记录折叠跳过窗口外的 usageLog，减少仪表盘周期性重算。**v0.6.3** 关闭抽屉时保留时间范围与 Tab 选择。**v0.7.0** 增加自定义起止日期与今日/本月预算卡片。**v0.8.0** 增加自定义价表覆盖与低余额提醒。
+适配官方 **0.2.0-rc.2**（并兼容 0.1.6+——slot 名、投影 API 与服务契约在这些版本间均未变化；**v0.3.0** 起改用 loader 注入的插件 `Config` 导出作为配置通道，取代已移除的 `settings.register`）。早期版本会禁用官方 `ui-sidebar` 插件、fork 它的 `sidebar.workspaces.header` 插槽；该插槽在 0.1.6 已移除，因此 **v0.2.1 起不再覆盖任何官方插件**，改为注册进原生插槽。跑旧版 harness 请锁 v0.2.0。**v0.4.2** 在 0.2.0-rc.2 依赖树上重跑验证：`node test/smoke.cjs` 与 61 条组件测试（vitest，6 个 spec）全绿，`node scripts/build-client.mjs` 重建产物与 `lib/` 完全一致。**v0.5.0** 把主面板改成满高仪表盘，并修复「全部」范围的分桶、抽屉关闭时的后台重算、旧会话兜底与时间范围过期问题。**v0.5.1** 把六个插槽拆成五个独立的表面子插件（`src/client/plugins/`），由根插件组合挂载，也可单独 import 使用。**v0.6.0** 在统计抽屉头部增加当前时间范围的 CSV 导出。**v0.6.1** 增加请求日志搜索/模型筛选，仪表盘今日与近 7 天卡片带「较上期」对比。**v0.6.2** 记录折叠跳过窗口外的 usageLog，减少仪表盘周期性重算。**v0.6.3** 关闭抽屉时保留时间范围与 Tab 选择。**v0.7.0** 增加自定义起止日期与今日/本月预算卡片。**v0.8.0** 增加自定义价表覆盖与低余额提醒。**v0.9.0** 把鲸鱼娘拆成独立子插件并支持用户关闭（× 或面板开关，选择持久化）。
 
 ## 功能
 
 - **主面板仪表盘** — 侧边栏全局面板列表里的 **Token** 行；点击后主区打开一个铺满中心栏的仪表盘：头部固定（标题、累计用量、账号余额与刷新、用量详情入口），内容区独立滚动。四张指标卡（累计真实消耗、今日消耗、近 7 天请求、缓存命中率）+ 近 7 天趋势柱图 + 四桶构成条 + 按会话表格（点击行打开会话）；今日与近 7 天卡片带「较上期」变化；配置预算后显示今日/本月预算进度；无用量时显示居中空态。
 - **余额 chip** — 侧边栏底部常驻账号余额（宽栏显示完整金额，收起成轨道时显示货币符号）；点击打开统计抽屉。
-- **鲸鱼娘宠物** — 右下角常驻一只社区二创的 Q 版鲸鱼娘立绘（来自 [dsh-whale-maid-mascot](https://github.com/yefeng7531/dsh-whale-maid-mascot)，CC BY-NC-SA 4.0），实时显示当前牌价时段：谷时闭眼睡觉（🌙 角标 + 💤 上浮），北京高峰时段睁眼冒汗（⚡ 角标）。悬浮提示当前时段、下一窗口倒计时与现行 flash 牌价；点击打开统计抽屉，抽屉展开时宠物自动让位。
+- **鲸鱼娘宠物（可关闭）** — 右下角常驻一只社区二创的 Q 版鲸鱼娘立绘（来自 [dsh-whale-maid-mascot](https://github.com/yefeng7531/dsh-whale-maid-mascot)，CC BY-NC-SA 4.0），实时显示当前牌价时段：谷时闭眼睡觉（🌙 角标 + 💤 上浮），北京高峰时段睁眼冒汗（⚡ 角标）。悬浮提示当前时段、下一窗口倒计时与现行 flash 牌价；点击打开统计抽屉，抽屉展开时宠物自动让位。宠物是独立子插件（`src/client/plugins/pet/`），右下角 × 或主面板头部的「鲸鱼娘」按钮可关闭，选择存 `localStorage` 并在刷新后保留。
 - **TokenDock** — 输入区上方悬浮条：当前会话计费输入（未缓存 + 缓存读 + 缓存写）、输出、缓存命中率、近似上下文占用率。
 - **用量统计面板**（`shell.overlay` 抽屉，完整移植 CC Switch 用量看板口径）：
   - **按请求统计** — host 侧 `usageLog` 投影为每条上报用量的 assistant 步骤记录一条（提交时间、模型、四个 token 桶）；所有数字折叠自这些请求记录，而非会话累计值。投影按会话保留最近 10000 条（stateVersion 2），长会话的折叠与线上载荷到此封顶。
@@ -102,4 +102,4 @@ host 通过 `GET /api/billing/budget` 下发；主面板显示今日与本月预
 
 ## License
 
-MIT，**唯一例外**是 `src/client/assets/whale-maid.png`（已内联进 `lib/client.js`）：社区二创的 Q 版 DeepSeek 鲸鱼娘，来自 [yefeng7531/dsh-whale-maid-mascot](https://github.com/yefeng7531/dsh-whale-maid-mascot)，原图发布于 [bilibili opus/1231977657712771073](https://www.bilibili.com/opus/1231977657712771073)，适用 **CC BY-NC-SA 4.0**（非商业使用、相同方式共享；仅等比缩放到 135×240）。详见 `src/client/assets/SOURCE.md`。
+MIT，**唯一例外**是 `src/client/plugins/pet/assets/whale-maid.png`（已内联进 `lib/client.js`）：社区二创的 Q 版 DeepSeek 鲸鱼娘，来自 [yefeng7531/dsh-whale-maid-mascot](https://github.com/yefeng7531/dsh-whale-maid-mascot)，原图发布于 [bilibili opus/1231977657712771073](https://www.bilibili.com/opus/1231977657712771073)，适用 **CC BY-NC-SA 4.0**（非商业使用、相同方式共享；仅等比缩放到 135×240）。详见 `src/client/plugins/pet/assets/SOURCE.md`。

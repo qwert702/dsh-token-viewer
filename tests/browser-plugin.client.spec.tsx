@@ -16,7 +16,7 @@ import { TokenPanelIcon } from '../src/client/TokenPanelIcon.tsx'
 import { BalanceChip } from '../src/client/BalanceChip.tsx'
 import { TokenDock } from '../src/client/TokenDock.tsx'
 import { TokenDetailPanel } from '../src/client/TokenDetailPanel.tsx'
-import { TokenPet } from '../src/client/TokenPet.tsx'
+import { TokenPet } from '../src/client/plugins/pet/TokenPet.tsx'
 
 /** The six stock-slot entries this plugin registers into, with 0.1.6+ entry facts. */
 const EXPECTED = [

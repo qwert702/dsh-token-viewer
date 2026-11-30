@@ -16,6 +16,7 @@ import { BalanceChip } from '../src/client/BalanceChip.tsx'
 import { BalanceRow } from '../src/client/BalanceRow.tsx'
 import { SidebarTokenPanel } from '../src/client/SidebarTokenPanel.tsx'
 import { resetBudgetCache } from '../src/client/budget.ts'
+import { getPetEnabled, setPetEnabled } from '../src/client/plugins/pet/visibility.ts'
 import { currencySymbol, derivePerSession, formatMoney } from '../src/client/derive.ts'
 import { tokenDetailStore } from '../src/client/token-detail-store.ts'
 import { zh } from '../src/client/locales.ts'
@@ -26,6 +27,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   resetBudgetCache()
+  setPetEnabled(true)
 })
 
 const sid = (k: string): SessionId => k as SessionId
@@ -188,6 +190,20 @@ describe('SidebarTokenPanel', () => {
     await waitFor(() => expect(screen.getByText('¥170.37')).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: /会话A/ }))
     expect(props.openSession).toHaveBeenCalledWith(sid('a'))
+  })
+
+  it('toggles the whale pet from the panel header', () => {
+    setPetEnabled(true)
+    const props = panelProps({
+      a: makeSummary('a', { uncached: 1200, output: 3450, cacheRead: 11000, cacheWrite: 300 }),
+    })
+    render(<SidebarTokenPanel {...props} />)
+    const toggle = screen.getByRole('button', { name: '鲸鱼娘' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(toggle)
+    expect(getPetEnabled()).toBe(false)
+    fireEvent.click(toggle)
+    expect(getPetEnabled()).toBe(true)
   })
 
   it('opens the shared detail store from the detail button', () => {

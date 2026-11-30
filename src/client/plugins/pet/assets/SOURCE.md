@@ -7,7 +7,7 @@
 - 许可证：**CC BY-NC-SA 4.0**（署名-非商业性使用-相同方式共享）
 - 修改：等比缩小到 135×240（原图 293×520），其余未改动
 
-因此 `src/client/assets/whale-maid.png`（以及包含它的构建产物
+因此 `src/client/plugins/pet/assets/whale-maid.png`（以及包含它的构建产物
 `lib/client.js`）**单独适用 CC BY-NC-SA 4.0，仅限非商业使用**；本仓库其余
 部分仍为 MIT。使用本插件即视为接受该素材的上述许可与署名要求。
 

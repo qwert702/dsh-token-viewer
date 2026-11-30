@@ -1,12 +1,15 @@
 /**
- * Pet surface plugin: the bottom-right whale-maid showing the active DeepSeek
- * pricing tier and opening the statistics drawer on click.
+ * Whale-pet surface plugin: a self-contained mini-plugin inside the token
+ * bundle. It owns the artwork, the pricing-tier animation, its own persisted
+ * visibility preference, and the `shell.overlay` registration; the root
+ * composer only mounts it. Removing this directory (or its `ctx.plugin` line)
+ * removes the pet without touching the dashboard, drawer, dock, or chip.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import { TokenPet } from '../TokenPet.tsx'
-import { TOKEN_VIEWER_NS } from '../namespace.ts'
+import { TokenPet } from './TokenPet.tsx'
+import { TOKEN_VIEWER_NS } from '../../namespace.ts'
 
 /** The pet surface plugin. */
 export const petPlugin = {

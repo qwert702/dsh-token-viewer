@@ -11,7 +11,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
-import { TokenPet, formatCountdown, nextBoundaryMs } from '../src/client/TokenPet.tsx'
+import { TokenPet, formatCountdown, nextBoundaryMs } from '../src/client/plugins/pet/TokenPet.tsx'
+import { getPetEnabled, setPetEnabled } from '../src/client/plugins/pet/visibility.ts'
 import { tokenDetailStore } from '../src/client/token-detail-store.ts'
 import { zh } from '../src/client/locales.ts'
 
@@ -21,6 +22,7 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   tokenDetailStore.setOpen(false)
+  setPetEnabled(true)
 })
 
 const HOUR = 60 * 60 * 1000
@@ -77,6 +79,21 @@ describe('TokenPet', () => {
     const view = render(<TokenPet t={t} />)
     fireEvent.click(view.container.querySelector('[data-token-pet]')!)
     expect(tokenDetailStore.getSnapshot().open).toBe(true)
+  })
+
+  it('renders nothing when the user has hidden it', () => {
+    stubClock(7)
+    setPetEnabled(false)
+    const view = render(<TokenPet t={t} />)
+    expect(view.container.querySelector('[data-token-pet]')).toBeNull()
+  })
+
+  it('hides itself from the close control and records the preference', () => {
+    stubClock(7)
+    const view = render(<TokenPet t={t} />)
+    fireEvent.click(view.getByRole('button', { name: '关闭鲸鱼娘' }))
+    expect(getPetEnabled()).toBe(false)
+    expect(view.container.querySelector('[data-token-pet]')).toBeNull()
   })
 
   it('renders nothing while the statistics drawer is open', () => {
