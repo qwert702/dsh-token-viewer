@@ -34,6 +34,16 @@
       },
       "versions": [
         {
+          "version": "0.9.1",
+          "publishTimestamp": 1796036580,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/qwert702/dsh-token-viewer",
+            "commit": "0017f039fd10f719cf7f4bceb8adcc527f0dafd9"
+          },
+          "engines": {}
+        },
+        {
           "version": "0.9.0",
           "publishTimestamp": 1796035997,
           "source": {
