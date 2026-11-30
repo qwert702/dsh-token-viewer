@@ -1,0 +1,113 @@
+/* Row configuration page inside the Plugins manager: host-styled sections,
+   one switch row per optional surface, and a read-only budget summary. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0 8px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.sectionHead {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rowTitle {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.rowHint {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.switch,
+.switchOn {
+  flex: none;
+  width: 36px;
+  height: 20px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  background: var(--dsw-alias-bg-layer-3);
+  transition: background 120ms ease;
+}
+
+.switchOn {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.switch:focus-visible,
+.switchOn:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.knob {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+  transition: transform 120ms ease;
+}
+
+.switchOn .knob {
+  transform: translateX(16px);
+}
+
+.line {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switchOn,
+  .knob {
+    transition: none;
+  }
+}

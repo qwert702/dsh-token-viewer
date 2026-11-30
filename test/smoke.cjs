@@ -94,6 +94,7 @@ const SLOT_CONTRACT = {
   'sidebar.footer.action': { kind: 'list', needsLabel: true, owner: { wide: true } },
   'conversation.input.dock': { kind: 'list', owner: { session: {}, input: {} }, kit: ['useProjection', 'sessionId'] },
   'shell.overlay': { kind: 'list', owner: {}, kit: ['useSessions', 'useWorkspaces'] },
+  'plugins.row.config': { kind: 'keyed', owner: { view: 'page' } },
 }
 
 /** Load lib/client.js through the loader facade and return its plugin object. */

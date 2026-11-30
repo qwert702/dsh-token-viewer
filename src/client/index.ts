@@ -10,6 +10,9 @@
  *  - `drawerPlugin`      — the CC Switch-style statistics drawer.
  *  - `petPlugin`         — the bottom-right pricing-tier whale-maid.
  *
+ * `settingsPlugin` registers the same bundle row's configuration page in the
+ * Plugins manager (the component's gear), where the pet can be switched off.
+ *
  * Every surface reads host-computed values: the Session surfaces read the
  * `tokenUsage` / `contextPressure` / `contextBreakdown` projections, the panel
  * and drawer read the per-Session `usageLog` / `modelUsage` projections, and
@@ -25,6 +28,7 @@ import { balanceChipPlugin } from './plugins/balance-chip.tsx'
 import { dockPlugin } from './plugins/dock.tsx'
 import { drawerPlugin } from './plugins/drawer.tsx'
 import { petPlugin } from './plugins/pet/index.tsx'
+import { settingsPlugin } from './plugins/settings/index.tsx'
 
 export type { SidebarTokenPanelProps, SidebarTokenPanelInjected } from './SidebarTokenPanel.tsx'
 export type { TokenPanelIconProps } from './TokenPanelIcon.tsx'
@@ -33,7 +37,7 @@ export type { TokenDetailPanelProps, TokenDetailPanelInjected } from './TokenDet
 export type { TokenDockProps } from './TokenDock.tsx'
 export type { TokenPetProps } from './plugins/pet/TokenPet.tsx'
 export type { TokenKey } from './locales.ts'
-export { panelPlugin, balanceChipPlugin, dockPlugin, drawerPlugin, petPlugin }
+export { panelPlugin, balanceChipPlugin, dockPlugin, drawerPlugin, petPlugin, settingsPlugin }
 export { TOKEN_VIEWER_NS }
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -62,4 +66,5 @@ export const SURFACE_PLUGINS = [panelPlugin, balanceChipPlugin, dockPlugin, draw
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(TOKEN_VIEWER_NS, { zh, en }), 'dsh-token-viewer: dictionaries')
   for (const plugin of SURFACE_PLUGINS) ctx.plugin(plugin)
+  ctx.plugin(settingsPlugin)
 }

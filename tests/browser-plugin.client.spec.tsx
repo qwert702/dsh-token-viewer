@@ -2,9 +2,9 @@
 /**
  * ui-token-viewer browser half: `apply()` runs against a recording slots and
  * locale face (the same stub shape the harness-free smoke test uses) and must
- * register exactly the six stock-slot entries of the 0.1.6+ contract — the
- * sidebar panel row + keyed `main` page, the sidebar-foot balance chip, the
- * composer dock strip, and the shell overlay drawer — each waiting on
+ * register exactly the seven entries of the contract — the six stock-slot
+ * surfaces (panel row + keyed `main`, balance chip, dock strip, drawer, pet)
+ * plus the `plugins.row.config` settings page — each waiting on
  * `slots.inject()` and carrying the tokenViewer locale namespace. Registration
  * disposal is what makes HMR safe. The node half is exercised by
  * test/smoke.cjs.
@@ -17,8 +17,9 @@ import { BalanceChip } from '../src/client/BalanceChip.tsx'
 import { TokenDock } from '../src/client/TokenDock.tsx'
 import { TokenDetailPanel } from '../src/client/TokenDetailPanel.tsx'
 import { TokenPet } from '../src/client/plugins/pet/TokenPet.tsx'
+import { TokenSettingsView } from '../src/client/plugins/settings/TokenSettingsView.tsx'
 
-/** The six stock-slot entries this plugin registers into, with 0.1.6+ entry facts. */
+/** The seven entries this plugin registers, with 0.1.6+ entry facts. */
 const EXPECTED = [
   { slot: 'main', key: 'token', component: SidebarTokenPanel },
   { slot: 'sidebar.panellist', id: 'token', order: 30, component: TokenPanelIcon },
@@ -26,6 +27,7 @@ const EXPECTED = [
   { slot: 'conversation.input.dock', id: 'token-viewer', order: 20, component: TokenDock },
   { slot: 'shell.overlay', id: 'token-viewer-detail', order: 10, component: TokenDetailPanel },
   { slot: 'shell.overlay', id: 'token-viewer-pet', order: 20, component: TokenPet },
+  { slot: 'plugins.row.config', key: 'dsh-token-viewer#ui-token-viewer', component: TokenSettingsView },
 ]
 
 interface Recording {
@@ -74,7 +76,7 @@ describe('ui-token-viewer browser plugin', () => {
     expect(inject).toEqual(['slots', 'locale'])
   })
 
-  it('registers exactly the six stock-slot entries', () => {
+  it('registers exactly the seven entries', () => {
     const b = makeCtx()
     apply(b.ctx)
     expect(b.dictionaries).toContain('tokenViewer')
